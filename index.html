@@ -178,7 +178,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
 
 <header class="mast" id="mast">
   <div class="plate ident">
-    <div class="wordmark">nested dimensions<small id="verTag">v0.8.1</small></div>
+    <div class="wordmark">nested dimensions<small id="verTag">v0.9</small></div>
     <div class="readout"><b id="sceneLabel">orbit</b> · <span id="fpsLabel">-- fps</span> · <span id="audioLabel">no audio</span></div>
     <div class="now" id="nowLine" hidden><b>♪</b><span id="nowTitle"></span></div>
     <div class="presets">
@@ -777,6 +777,53 @@ const SCENES = [
         'bright = 1 + oblow;'),
     },
   },
+  {
+    name: 'warp',
+    camera: lines(
+      '// The complex warp: the Stream bent through z², exp z, 1/z, sin z or the log z tunnel.',
+      '// Pick the map in Dimensions → Complex warp. The time compass spins it, breathes it and flies the tunnel.',
+      '// wsel = floor(time/20) % 5;   // or step through the maps by themselves',
+      'cx = sin(time*0.05)*1.2;',
+      'cy = 0.3 + sin(time*0.04)*0.3;',
+      'cz = 7;',
+      'fov = 55;',
+      'zoom = 1.006; rot = -0.0015; decay = 0.84;',
+      'bgzoom = 1.08; bgx = -cx*0.015;',
+      'wamt = 1 + bass_att*0.15;',
+      'q1 = time*0.12;'),
+    planes: {
+      mdA: lines(
+        '// a MilkDrop solid orbiting behind the warp',
+        'ph = q1;',
+        'x = cos(ph)*3.6; z = sin(ph)*3.6 - 1;',
+        'ry = pi/2 - ph;',
+        'sx = 1.3; sy = sx; depth = 0.9; round = 0.6;',
+        'relief = 0.1 + 0.1*mid_att;',
+        'a = 0.85;'),
+      stream: lines(
+        '// The Stream, seen through the complex warp. src = 13 shows the warp on any plane.',
+        'src = 13;',
+        'ry = sin(time*0.07)*0.35;',
+        'rx = sin(time*0.05)*0.15;',
+        'sx = 2.3 + bass*0.08; sy = sx;',
+        'depth = 0.1;',
+        'relief = 0.08 + 0.12*bass_att;',
+        'bright = 1 + onset*0.3;'),
+      mdB: lines(
+        '// the other MilkDrop, opposite',
+        'ph = q1 + pi;',
+        'x = cos(ph)*3.6; z = sin(ph)*3.6 - 1;',
+        'ry = pi/2 - ph;',
+        'sx = 1.3; sy = sx; depth = 0.9; round = 0.6;',
+        'add = 1; a = 0.8;'),
+      nest: lines(
+        '// the whole scene nested far behind, turned by imaginary time',
+        'z = -4;',
+        'rz = time*0.02 + tim*0.3;',
+        'sx = 3.8; sy = sx;',
+        'a = 0.7;'),
+    },
+  },
 ];
 
 /* ------------------------------------------------------------------ renderer */
@@ -1050,7 +1097,7 @@ function setScreen(key, tex, srcAspect) {
   p.mat.uniforms.map.value = p.own.tex;
   p.srcAspect = clamp(p.own.aspect, 0.6, 2.4);
 }
-// src 9-12 show another plane's own picture; 1-8 come from the add-ins
+// src 9-12 show another plane's own picture; 1-8 and 13 come from the add-ins
 const BUILTIN_SOURCES = [{ id: 9, name: 'MilkDrop A', key: 'mdA' }, { id: 10, name: 'Stream', key: 'stream' }, { id: 11, name: 'MilkDrop B', key: 'mdB' }, { id: 12, name: 'Nested', key: 'nest' }];
 let ADD = null;   // the add-ins (addins.js), once loaded
 function pickSource(id) {
@@ -2101,7 +2148,7 @@ function evaluate() {
   PLANE_KEYS.forEach((key, i) => {
     extra.i = i;
     const v = runBlock(key, { ...PLANE_DEFAULTS, src: ADD ? ADD.planeSrc(i) : 0 });
-    const shown = routeSoft(planes[key], clamp(Math.round(num(v.src, 0)), 0, 12));
+    const shown = routeSoft(planes[key], clamp(Math.round(num(v.src, 0)), 0, 13));
     const mesh = planes[key].mesh;
     mesh.position.set(num(v.x, 0), num(v.y, 0), num(v.z, 0));
     mesh.rotation.set(num(v.rx, 0), num(v.ry, 0), num(v.rz, 0));
@@ -2109,7 +2156,7 @@ function evaluate() {
     mesh.scale.set(sx, sy, sz > 0 ? sz : Math.sqrt(Math.abs(sx * sy)));
     applyLook(planes[key], v, shown);
     const src = planes[key].src;
-    if (mesh.visible && src >= 1 && src <= 8) usedSources.add(src);   // only pictures someone can see get drawn
+    if (mesh.visible && ((src >= 1 && src <= 8) || src === 13)) usedSources.add(src);   // only pictures someone can see get drawn
   });
   applyGlide();
 }
@@ -3007,9 +3054,12 @@ function frame(now) {
   fillInputs(simTime, dt, fps, frames);
   evaluate();
 
+  // a picture is drawn only when a visible plane shows it, or the complex warp bends it
+  const wanted = (tex) => PLANE_KEYS.some((k) => planes[k].mesh.visible && planes[k].mat.uniforms.map.value === tex)
+    || !!(ADD && ADD.reads && ADD.reads(tex, usedSources));
   for (const md of milkdrops) {
     if (!md.ok) continue;
-    if (!PLANE_KEYS.some((k) => planes[k].mesh.visible && planes[k].mat.uniforms.map.value === md.tex)) continue;   // not on any plane
+    if (!wanted(md.tex)) continue;   // not on any plane
     try { md.viz.render(); md.tex.needsUpdate = true; }
     catch (e) { md.ok = false; md.error = e; syncMilkdropPlanes(); }
   }
@@ -3017,7 +3067,7 @@ function frame(now) {
   for (const p of procs) {
     p.mat.uniforms.uTime.value = simTime;
     p.mat.uniforms.uBass.value = audio.bands.bass;
-    if (!PLANE_KEYS.some((k) => planes[k].mesh.visible && planes[k].mat.uniforms.map.value === p.tex)) continue;
+    if (!wanted(p.tex)) continue;
     procQuad.material = p.mat;
     renderer.setRenderTarget(p.rt);
     renderer.render(procScene, blitCam);
@@ -3067,7 +3117,7 @@ if (prefs.bare ?? FROM_PANEL) setBare(true, true);   // controls stay hidden in 
    can be edited from the panel, even one sitting fullscreen in its own Space. */
 const SID = Math.random().toString(36).slice(2, 10);
 let remote = null;
-if (WID !== '1') $('verTag').textContent = `v0.8.1 · window ${WID}`;
+if (WID !== '1') $('verTag').textContent = `v0.9 · window ${WID}`;
 function remoteStatus() {
   const t = engine.lastStarted && engine.lastStarted.lane.cur === engine.lastStarted ? engine.lastStarted : null;
   const clip = bg.fading && bg.b ? bg.b : bg.a;
@@ -3169,7 +3219,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 /* ------------------------------------------------------------------ add-ins (addins.js)
-   Complex time, the 4D fractal dive, Lorenz in complex time, the flow field and the oscilloscope.
+   Complex time, the 4D fractal dive, Lorenz in complex time, the flow field, the oscilloscope and the complex warp.
    They load separately, so if they can't, everything else runs as before. */
 function addinFailed(e) {
   console.error('Nested Dimensions add-ins stopped:', e);
@@ -3179,9 +3229,9 @@ function addinFailed(e) {
   if (!$('dimSheet').hidden) toggleSheet('dimSheet');
   toast(`The Dimensions add-ins stopped (${e && e.message ? e.message : e}). Everything else keeps running.`, 8000);
 }
-import('./addins.js?v=7').then((m) => {
+import('./addins.js?v=9').then((m) => {
   ADD = m.install({
-    THREE, renderer, coarse, $, toast, NS, FULL_GEO, FULL_VS, blitCam,
+    THREE, renderer, coarse, $, toast, NS, FULL_GEO, FULL_VS, blitCam, pick: (id) => pickSource(id),
     PLANES: PLANE_KEYS.map((key) => ({ key, label: labelOf(key) })),
     BUILTIN: BUILTIN_SOURCES.map(({ id, name, key }) => ({ id, name, key })),
   });

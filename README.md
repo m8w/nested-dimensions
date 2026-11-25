@@ -15,10 +15,11 @@ By xik6 (William Victor Newbold).
 - **Control panel and multiple windows (v0.4).** Run several visuals windows at once, each with its own scene, audio and background, and edit any of them from one control panel, even one that's fullscreen.
 - **Dimensions (v0.5).** Complex time turns every equation's clock forward, backward or into imaginary time. Four new pictures can go on any plane: a deep dive through the 4D Julia–Mandelbrot object, the Lorenz system in complex time, a complex flow field, and an oscilloscope of four complex variables w, x, y, z.
 - **Auto dimensions (v0.8).** Every operator in Dimensions changes by itself, each on its own timer: the time compass glides between its four directions, each plane mixes in new pictures from its menu, and the fractal, flow field and oscilloscope pick new settings.
+- **Complex warp (v0.9).** Any live picture, the Stream by default, bent through a complex map: z², exp z, 1/z, sin z, or log z, which rolls it into an endless spiral tunnel. The time compass spins it, breathes it and flies down the tunnel.
 - **Mac launcher (v0.3).** Double-click to open it in its own browser, with sound that starts by itself and windows that reopen if they close.
 - **Equations.** The camera and each plane run a small MilkDrop-flavoured program every frame that sets position, rotation, scale, opacity and glow from time, audio, tracks and MIDI. Edit them live in the page.
 - **Trails.** MilkDrop-style feedback behind everything: each frame zooms, turns and fades the last one.
-- **Six scenes:** orbit, stack, tunnel, lissajous, and two for the add-ins, dimensions and oscilloscope.
+- **Seven scenes:** orbit, stack, tunnel, lissajous, and three for the add-ins, dimensions, oscilloscope and warp.
 - **Video and MIDI:** video files anywhere; live video (OBS Virtual Camera, a webcam) and Web MIDI where the browser allows them.
 - **Scene files.** A scene is plain JSON, so it can be saved, shared, generated and sequenced.
 
@@ -129,6 +130,7 @@ Any picture can go on any plane. Pick one per plane in **Plane sources**, or set
 | 4 | oscilloscope, all four variables |
 | 5 – 8 | oscilloscope w, x, y or z alone |
 | 9 – 12 | MilkDrop A, Stream, MilkDrop B or Nested, on another plane |
+| 13 | complex warp |
 
 Pictures that no visible plane shows aren't drawn, and a MilkDrop plane that isn't on screen pauses.
 
@@ -161,10 +163,23 @@ Four complex variables, w, x, y and z, each drawn in its own complex plane:
 
 **Rate** sets the speed and **New start** restarts it. Equations read the four values as `owr owi oxr oxi oyr oyi ozr ozi`, each between −1 and 1. The scenes use them to move the solids.
 
-### The two scenes
+### Complex warp
+
+A live picture seen through a complex map. Each point w of the warp shows the picture at f(w), and the picture is mirror-tiled over the whole complex plane, so the map has something to show everywhere.
+
+- **Map:** z² doubles every angle, so the picture folds twice round the centre. exp z wraps it round and round, shrinking to the left. 1/z turns it inside out, with infinity at the centre. sin z sets it in rows of saddles. **log z tunnel** rolls it into a spiral that runs forever inward and outward, with no seam.
+- **Picture:** the Stream (your fractal stream or camera), either MilkDrop plane, or Nested, which feeds the whole scene back through the warp.
+- **Amount** zooms the source within the map; on the log z tunnel it sets the number of arms.
+- **Spin** is how fast the time compass turns the map. Real time spins it, imaginary time breathes it in and out, and backward time spins it the other way. On the log z tunnel, real time rotates it and imaginary time flies down it without end.
+- **Grid** draws where the square grid of the picture lands, so the shape of the map shows.
+
+Put it on any plane as source 13. A MilkDrop or the Stream's fractal that only the warp uses keeps running. The Camera block can steer it with `wsel`, `wamt`, `wspin` and `wgrid`.
+
+### The three scenes
 
 - **dimensions:** the fractal dive, Lorenz in complex time and the flow field orbit the nested screen, pushed around by the oscilloscope's values.
 - **oscilloscope:** w, x, y and z, each on its own solid, each moved by its own value. Auto scenes and Next scene skip it; pick it from the scene menu on the control panel to see it.
+- **warp:** the Stream, seen through the complex warp, between two MilkDrop solids, with the whole scene nested behind.
 
 The control panel has the same controls for each window under **Dimensions**.
 
@@ -193,7 +208,7 @@ It uses its own browser profile, so your everyday Chrome is untouched. macOS ope
 
 - **GitHub Pages:** Settings → Pages → Build and deployment → Deploy from a branch → `main`, `/ (root)` → Save. The site appears at the address above a minute later.
 - **Locally:** run any static server in this folder, for example `python3 -m http.server`, then open http://localhost:8000. Camera, microphone and MIDI only work over https or on localhost.
-- There is no build step. Everything is in `index.html`, with the v0.5 add-ins in `addins.js`; the libraries load from jsDelivr: three.js 0.186.1, butterchurn 2.6.7 and butterchurn-presets 2.4.7.
+- There is no build step. Everything is in `index.html`, with the add-ins (v0.5 onward) in `addins.js`; the libraries load from jsDelivr: three.js 0.186.1, butterchurn 2.6.7 and butterchurn-presets 2.4.7.
 
 ## With a streaming rig
 
@@ -250,7 +265,7 @@ sx = 1.9 + bass*0.2; sy = sx;
 | `a` | opacity, 0–1 |
 | `add` | 1 for additive glow, 0 for normal blending |
 | `bright` | colour gain |
-| `src` | which picture the plane shows: 0 its own, 1 – 12 as in Plane sources |
+| `src` | which picture the plane shows: 0 its own, 1 – 13 as in Plane sources |
 
 | Camera outputs | |
 |---|---|
@@ -266,6 +281,7 @@ sx = 1.9 + bass*0.2; sy = sx;
 | `lspan`, `lflow` | Lorenz in complex time: the window's height, how fast its start point moves along the attractor |
 | `fsel` | flow field: 0 iz, 1 z² + 1, 2 z³ − 1, 3 sin z |
 | `osys`, `orate` | oscilloscope: 0 Hénon–Heiles, 1 complex Lorenz, 2 oscillator ring; its speed |
+| `wsel`, `wamt`, `wspin`, `wgrid` | complex warp: 0 z², 1 exp z, 2 1/z, 3 sin z, 4 log z tunnel; amount; spin in radians per second; grid 0–1 |
 
 Functions: `sin cos tan asin acos atan atan2 abs sqrt sqr pow exp log log10 floor ceil int min max sign clamp mix fract tri noise rand frand above below equal band bor bnot if`.
 
