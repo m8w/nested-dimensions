@@ -250,7 +250,7 @@ textarea {
     c.bgNow = el('div', { className: 'now' });
     c.bgLevel = slider('level', 0, 1, 0.01, (v) => `${Math.round(v * 100)}%`, (v) => send(sid, 'bgLevel', v));
 
-    // Dimensions (v0.5 add-ins): the time compass, the 4D fractal dive, the oscilloscope and the plane sources
+    // Dimensions (v0.5 add-ins): the time compass, the 4D fractal dive, the oscilloscope, the complex warp (v0.9) and the plane sources
     const dim = (k, v) => send(sid, 'dim', { k, v });
     c.theta = slider('time θ', -180, 180, 1, (v) => `${Math.round(v)}°`, (v) => dim('theta', v));
     c.thetaSeg = seg([['0', 'Forward'], ['90', 'Imaginary'], ['180', 'Backward'], ['-90', '−90°']], (v) => dim('theta', +v));
@@ -267,6 +267,12 @@ textarea {
     c.oSel = el('select', {});
     c.oSel.setAttribute('aria-label', 'Oscilloscope system');
     c.oSel.addEventListener('change', () => dim('osys', +c.oSel.value));
+    c.wSel = el('select', {});
+    c.wSel.setAttribute('aria-label', 'Complex warp map');
+    c.wSel.addEventListener('change', () => dim('wsel', +c.wSel.value));
+    c.wInSel = el('select', {});
+    c.wInSel.setAttribute('aria-label', 'Complex warp picture');
+    c.wInSel.addEventListener('change', () => dim('win', +c.wInSel.value));
     c.dimNow = el('div', { className: 'now' });
     c.srcSels = BLOCKS.slice(1).map(([key, label], i) => {
       const s = el('select', {});
@@ -278,6 +284,7 @@ textarea {
       el('div', { className: 'line' }, c.dimAuto), c.pace.wrap, c.groups,
       c.theta.wrap, c.thetaSeg,
       el('div', { className: 'line' }, c.cSel, btn('New dive', () => dim('newDive')), c.oSel, btn('New start', () => dim('kick'))),
+      el('div', { className: 'line' }, c.wSel, c.wInSel),
       c.phi.wrap, c.dive.wrap, c.dimNow,
       ...c.srcSels.map(({ s, label }) => {
         const row = el('label', { className: 'slider' }, el('span', { textContent: label }), s);
@@ -353,6 +360,13 @@ textarea {
       fill(c.oSel, d.systems.map((n, k) => [k, n]));
       if (document.activeElement !== c.cSel) c.cSel.value = d.c;
       if (document.activeElement !== c.oSel) c.oSel.value = String(d.osys);
+      c.wSel.hidden = c.wInSel.hidden = !d.warps;   // windows still on v0.7 have no warp
+      if (d.warps) {
+        fill(c.wSel, d.warps.map((n, k) => [k, `warp: ${n}`]));
+        fill(c.wInSel, d.warpInputs.map(([id, n]) => [id, `warp of ${n}`]));
+        if (document.activeElement !== c.wSel) c.wSel.value = String(d.wsel);
+        if (document.activeElement !== c.wInSel) c.wInSel.value = String(d.win);
+      }
       for (const [sl, v] of [[c.theta, d.theta], [c.phi, d.phi], [c.dive, d.dive]]) {
         setIfIdle(sl.input, v);
         if (document.activeElement !== sl.input) sl.out.textContent = sl.fmt(+v);

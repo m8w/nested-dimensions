@@ -21,6 +21,11 @@
      own complex plane: Hénon–Heiles in complex time, the complex Lorenz equations, or a ring of
      four coupled oscillators. Their values are also equation inputs (owr, owi … ozr, ozi).
    - Auto dimensions (v0.8). Every operator above changes by itself, each on its own timer.
+   - Complex warp (src 13, v0.9). A live picture (the Stream plane by default) bent through a complex
+     map: z², exp z, 1/z, sin z, or log z, which rolls it into an endless spiral tunnel. The picture is
+     mirror-tiled over the whole complex plane, so every map has something to show everywhere. The
+     time compass drives it: real time spins the map, imaginary time breathes it in and out (and
+     flies endlessly down the log z tunnel), backward time spins it the other way.
    --------------------------------------------------------------------------------------------- */
 
 const TAU = Math.PI * 2;
@@ -32,6 +37,8 @@ export const C_PRESETS = [
 ];
 export const SYSTEMS = ['Hénon–Heiles', 'Complex Lorenz', 'Oscillator ring'];
 export const FLOWS = ['iz', 'z² + 1', 'z³ − 1', 'sin z'];
+export const WARPS = ['z²', 'exp z', '1/z', 'sin z', 'log z tunnel'];
+export const WARP_INPUTS = [[10, 'Stream'], [9, 'MilkDrop A'], [11, 'MilkDrop B'], [12, 'Nested']];
 
 /* ------------------------------------------------------------------ fixed-point complex numbers
    The dive centre is kept as 384-bit fixed-point BigInts, enough for ~100 octaves plus margin. */
@@ -195,6 +202,54 @@ void main() {
   gl_FragColor = vec4(col * uBright, 1.0);
 }`;
 
+// A live picture seen through a complex map. Each pixel w is sent to z = f(w)·e^(iτ) and shows the
+// source at z, with the source mirror-tiled over the whole plane so the warp has no edges.
+const WARP_FS = `
+uniform sampler2D tSrc;
+uniform float uSrcAspect;
+uniform float uAspect;
+uniform int uSel;
+uniform float uAmt;
+uniform float uRe;
+uniform float uIm;
+uniform float uGrid;
+uniform float uBright;
+varying vec2 vUv;
+vec2 cm(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+vec2 cinv(vec2 b) { return vec2(b.x, -b.y) / max(dot(b, b), 1e-12); }
+vec2 cexp(vec2 z) { return exp(z.x) * vec2(cos(z.y), sin(z.y)); }
+vec2 clog(vec2 z) { return vec2(log(max(length(z), 1e-12)), atan(z.y, z.x)); }
+vec2 csin(vec2 z) { float ep = exp(z.y), em = exp(-z.y); return vec2(sin(z.x) * 0.5 * (ep + em), cos(z.x) * 0.5 * (ep - em)); }
+float mirror(float x) { return 1.0 - abs(mod(x, 2.0) - 1.0); }
+void main() {
+  vec2 w = (vUv - 0.5) * vec2(uAspect, 1.0) * 2.4;
+  vec2 uv, z;
+  if (uSel == 4) {
+    // log z with a complex exponent p = (n - i)/pi: one turn round 0 and one breath of tau each
+    // shift z by whole tiles, so the spiral has no seam and the tunnel is endless.
+    float n = clamp(floor(uAmt * 2.0 + 0.5), 1.0, 6.0);
+    vec2 p = vec2(n, -1.0) / 3.14159265;
+    z = cm(p, clog(w)) + uRe * cm(p, vec2(0.0, 1.0)) + uIm * p;
+    uv = vec2(mirror(z.x), mirror(z.y));
+  } else {
+    vec2 M = exp(-0.7 * sin(uIm)) * vec2(cos(uRe), sin(uRe));
+    if (uSel == 0) z = 0.6 * cm(w, w);
+    else if (uSel == 1) z = 0.35 * cexp(w * 1.4);
+    else if (uSel == 2) z = 0.6 * cinv(w);
+    else z = 0.5 * csin(w * 1.3);
+    z = cm(z, M) * uAmt;
+    uv = vec2(mirror(z.x / (2.0 * uSrcAspect) + 0.5), mirror(z.y * 0.5 + 0.5));
+  }
+  vec3 col = texture2D(tSrc, uv).rgb;
+  if (uGrid > 0.0) {
+    // the image of the square grid: lines where z crosses a whole or half unit, about a pixel wide
+    vec2 g = abs(fract(z * 2.0 + 0.5) - 0.5) / max(fwidth(z * 2.0), vec2(1e-4));
+    float line = 1.0 - smoothstep(0.5, 1.5, min(g.x, g.y));
+    col = mix(col, vec3(1.0, 0.82, 0.48), line * uGrid);
+  }
+  gl_FragColor = vec4(col * uBright, 1.0);
+}`;
+
 /* ------------------------------------------------------------------ install */
 export function install(ctx) {
   const { THREE, renderer, coarse, $, toast, NS } = ctx;
@@ -207,6 +262,7 @@ export function install(ctx) {
   const DEF = {
     theta: 0, src: [0, 0, 0, 0], phi: 90, dive: 0.25, twist: 0.6, c: 'Spiral', span: 1.1, fsel: 1, osys: 0, orate: 1,
     auto: !stillPlease, pace: 30, autoOff: [],
+    wsel: 0, win: 10, wamt: 1, wspin: 0.3, wgrid: 0,
   };
   let ui = { ...DEF };
   try { ui = { ...DEF, ...(JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}) }; } catch (e) { ui = { ...DEF }; }
@@ -222,7 +278,7 @@ export function install(ctx) {
   const cPreset = (name) => C_PRESETS.find((p) => p[0] === name) || C_PRESETS[0];
 
   // what the camera block last asked for (its outputs default to the sheet's settings)
-  const live = { theta: ui.theta * DEG, jphi: ui.phi * DEG, jcr: cPreset(ui.c)[1], jci: cPreset(ui.c)[2], jdive: ui.dive, jtwist: ui.twist, jmax: 100, lspan: ui.span, lflow: 0.15, fsel: ui.fsel, osys: ui.osys, orate: ui.orate };
+  const live = { theta: ui.theta * DEG, jphi: ui.phi * DEG, jcr: cPreset(ui.c)[1], jci: cPreset(ui.c)[2], jdive: ui.dive, jtwist: ui.twist, jmax: 100, lspan: ui.span, lflow: 0.15, fsel: ui.fsel, osys: ui.osys, orate: ui.orate, wsel: ui.wsel, wamt: ui.wamt, wspin: ui.wspin, wgrid: ui.wgrid };
   let tim = 0, timeNow = 0;
 
   /* ---------------------------------------------------------------- render plumbing */
@@ -609,6 +665,41 @@ export function install(ctx) {
     }
   }
 
+  /* ---------------------------------------------------------------- 5 · complex warp of a live picture */
+  const WW = coarse ? 512 : 960, WH = Math.round(WW * 9 / 16);
+  const wp = {
+    rt: makeRT(WW, WH), re: 0, im: 0, inTex: null,
+    mat: shader(WARP_FS, {
+      tSrc: { value: null }, uSrcAspect: { value: 16 / 9 }, uAspect: { value: WW / WH }, uSel: { value: 0 }, uAmt: { value: 1 },
+      uRe: { value: 0 }, uIm: { value: 0 }, uGrid: { value: 0 }, uBright: { value: 1 },
+    }),
+  };
+  const warpInput = () => {
+    const id = WARP_INPUTS.some((x) => x[0] === ui.win) ? ui.win : 10;
+    const s = ctx.pick ? ctx.pick(id) : null;
+    return s && s.tex ? s : null;
+  };
+  function wpStep(dt) {
+    // the map turns at wspin radians per second of complex time: real time spins, imaginary time breathes
+    const k = clamp(num(live.wspin, 0.3), -4, 4) * dt;
+    wp.re = (wp.re + k * Math.cos(live.theta)) % TAU;
+    wp.im = (wp.im + k * Math.sin(live.theta)) % TAU;
+  }
+  function wpRender(bright) {
+    const s = warpInput();
+    wp.inTex = s ? s.tex : null;
+    if (!s) return;
+    const u = wp.mat.uniforms;
+    u.tSrc.value = s.tex;
+    u.uSrcAspect.value = clamp(num(s.aspect, 16 / 9), 0.3, 4);
+    u.uSel.value = clamp(Math.round(num(live.wsel, 0)), 0, WARPS.length - 1);
+    u.uAmt.value = clamp(num(live.wamt, 1), 0.05, 6);
+    u.uRe.value = wp.re; u.uIm.value = wp.im;
+    u.uGrid.value = clamp(num(live.wgrid, 0), 0, 1);
+    u.uBright.value = bright;
+    pass(wp.mat, wp.rt);
+  }
+
   /* ---------------------------------------------------------------- sources */
   const SOURCES = [
     { id: 1, name: '4D fractal dive', tex: () => jb.rt.texture, aspect: JW / JH },
@@ -619,6 +710,7 @@ export function install(ctx) {
     { id: 6, name: 'Oscilloscope x', tex: () => sc.texs[1], aspect: 1 },
     { id: 7, name: 'Oscilloscope y', tex: () => sc.texs[2], aspect: 1 },
     { id: 8, name: 'Oscilloscope z', tex: () => sc.texs[3], aspect: 1 },
+    { id: 13, name: 'Complex warp', tex: () => wp.rt.texture, aspect: WW / WH },
   ];
   const allSources = () => [{ id: 0, name: 'Its own picture' }, ...SOURCES, ...(ctx.BUILTIN || [])];
   function source(id) {
@@ -636,6 +728,7 @@ export function install(ctx) {
     jbStep(simDt, Math.cos(live.theta));   // forward time dives in, backward time zooms out
     lzStep(simDt);
     scStep(simDt);
+    wpStep(simDt);
   }
   function fillInputs(inp) {
     inp.tim = tim;
@@ -649,6 +742,7 @@ export function install(ctx) {
     return {
       theta: ui.theta * DEG, jphi: ui.phi * DEG, jcr: c[0], jci: c[1], jdive: ui.dive, jtwist: ui.twist, jmax: 100,
       lspan: ui.span, lflow: 0.15, fsel: ui.fsel, osys: ui.osys, orate: ui.orate,
+      wsel: ui.wsel, wamt: ui.wamt, wspin: ui.wspin, wgrid: ui.wgrid,
     };
   }
   function fromCamera(cv) {
@@ -656,6 +750,12 @@ export function install(ctx) {
     for (const k in d) live[k] = num(cv[k], d[k]);
   }
   const planeSrc = (i) => ui.src[i] || 0;
+  // the page only draws a MilkDrop or the Stream's fractal when something shows it; the warp shows its input
+  function reads(tex, used) {
+    if (!used || !used.has(13) || !tex) return false;
+    const s = warpInput();
+    return !!s && s.tex === tex;
+  }
   function render(used, time) {
     const bright = 1;
     jb.visible = used.has(1);
@@ -666,6 +766,7 @@ export function install(ctx) {
     if (used.has(4)) for (let k = 0; k < 4; k++) which[k] = true;
     if (which.some(Boolean)) scRender(which, Math.abs(lastDt) || 1 / 60);
     else for (const t of sc.trail) if (t.length > 2) t.splice(0, t.length - 2);
+    if (used.has(13)) wpRender(bright);
     renderer.setRenderTarget(null);
     if (sheetOpen()) refreshClock();
   }
@@ -682,9 +783,9 @@ export function install(ctx) {
      - Lorenz window, flow field equation, oscilloscope system and rate.
      Numbers glide over a few seconds instead of jumping. Changing an operator by hand holds that one
      operator for a full interval before it moves on by itself. */
-  const AUTO_GROUPS = [['time', 'Time compass'], ['planes', 'Plane sources'], ['dive', '4D fractal dive'], ['lorenz', 'Lorenz window'], ['flow', 'Flow field'], ['osc', 'Oscilloscope']];
+  const AUTO_GROUPS = [['time', 'Time compass'], ['planes', 'Plane sources'], ['dive', '4D fractal dive'], ['lorenz', 'Lorenz window'], ['flow', 'Flow field'], ['osc', 'Oscilloscope'], ['warp', 'Complex warp']];
   const AUTO_GLIDE = 6000;
-  const HOLDS = { theta: 'time', phi: 'dive', dive: 'dive', twist: 'dive', c: 'dive', newDive: 'dive', span: 'lorenz', fsel: 'flow', osys: 'osc', orate: 'osc', kick: 'osc' };
+  const HOLDS = { theta: 'time', phi: 'dive', dive: 'dive', twist: 'dive', c: 'dive', newDive: 'dive', span: 'lorenz', fsel: 'flow', osys: 'osc', orate: 'osc', kick: 'osc', wsel: 'warp', win: 'warp', wamt: 'warp', wspin: 'warp', wgrid: 'warp' };
   const timers = {};          // 'time', 'plane0' … 'plane3', 'dive', 'lorenz', 'flow', 'osc' → when it next changes
   const tweens = new Map();   // ui key → { from, to, end, t0, ms }
   let cMix = null;            // Julia c on its way from one preset to the next
@@ -743,11 +844,14 @@ export function install(ctx) {
   }
   function autoPlane(i) {
     const own = ctx.PLANES[i].key, cur = ui.src[i] || 0;
-    const busy = ui.src.filter((s, k) => k !== i && s >= 1 && s <= 8).length;
+    const busy = ui.src.filter((s, k) => k !== i && ((s >= 1 && s <= 8) || s === 13)).length;
     const opts = [[0, 8]];
     for (const b of ctx.BUILTIN || []) if (b.key !== own) opts.push([b.id, 2]);
     // the oscilloscope pictures (4 – 8) are left out of the mix; they can still be picked by hand
-    if (busy < 2) for (const id of [1, 2, 3]) opts.push([id, 1.5]);
+    if (busy < 2) {
+      for (const id of [1, 2, 3]) opts.push([id, 1.5]);
+      opts.push([13, 1.5]);   // the complex warp
+    }
     const choices = opts.filter(([id]) => id !== cur);
     if (choices.length) ui.src[i] = weighted(choices);
   }
@@ -758,6 +862,12 @@ export function install(ctx) {
     glideTo('phi', Math.random() < 0.35 ? pickOne([0, 90]) : Math.round(Math.random() * 180) / 2);
     glideTo('twist', Math.round(Math.random() * 24) / 20);
     glideTo('dive', Math.round((0.15 + Math.random() * 0.55) * 20) / 20);
+  }
+  function autoWarp() {
+    // a new map, a new zoom and a new spin, at either hand
+    ui.wsel = pickOne(WARPS.map((_, k) => k).filter((k) => k !== ui.wsel));
+    glideTo('wamt', Math.round((0.6 + Math.random() * 1.2) * 20) / 20);
+    glideTo('wspin', Math.round((0.15 + Math.random() * 0.55) * 20) / 20 * (Math.random() < 0.3 ? -1 : 1));
   }
   function autoRun(now) {
     let done = false;
@@ -778,6 +888,7 @@ export function install(ctx) {
         else if (key === 'dive') autoDive();
         else if (key === 'lorenz') glideTo('span', Math.round((0.4 + Math.random() * 2.2) * 20) / 20);
         else if (key === 'flow') ui.fsel = pickOne([0, 1, 2, 3].filter((f) => f !== ui.fsel));
+        else if (key === 'warp') autoWarp();
         else if (key === 'osc') { ui.osys = pickOne([0, 1, 2].filter((s) => s !== ui.osys)); glideTo('orate', Math.round((0.4 + Math.random() * 1.4) * 20) / 20); }
         timers[key] = now + autoWait() * dwell;
         changed = true;
@@ -849,6 +960,11 @@ export function install(ctx) {
     else if (k === 'osys') ui.osys = clamp(Math.round(+v) || 0, 0, 2);
     else if (k === 'orate') ui.orate = clamp(+v || 0, 0, 3);
     else if (k === 'kick') { scStart(sc.sys < 0 ? 0 : sc.sys); sc.blow = 1; }
+    else if (k === 'wsel') ui.wsel = clamp(Math.round(+v) || 0, 0, WARPS.length - 1);
+    else if (k === 'win') { if (WARP_INPUTS.some((x) => x[0] === +v)) ui.win = +v; }
+    else if (k === 'wamt') ui.wamt = clamp(+v || 1, 0.2, 3);
+    else if (k === 'wspin') ui.wspin = clamp(+v || 0, -2, 2);
+    else if (k === 'wgrid') ui.wgrid = clamp(+v || 0, 0, 1);
     else if (k === 'src' && Array.isArray(v)) { const i = clamp(v[0] | 0, 0, 3); ui.src[i] = allSources().some((s) => s.id === +v[1]) ? +v[1] : 0; }
     else return false;
     save();
@@ -896,6 +1012,12 @@ export function install(ctx) {
     const kickBtn = el('button', { className: 'key', type: 'button', textContent: 'New start' });
     kickBtn.addEventListener('click', () => set('kick'));
 
+    refs.wSeg = seg('dmWarp', WARPS.map((f, i) => [i, f]), (v) => set('wsel', v), 'Complex warp map');
+    refs.wInSeg = seg('dmWarpIn', WARP_INPUTS.map(([id, name]) => [id, name]), (v) => set('win', v), 'Complex warp picture');
+    refs.wamt = row('dmWamt', 'amount', 0.2, 3, 0.05, ui.wamt, (v) => v.toFixed(2), (v) => set('wamt', v));
+    refs.wspin = row('dmWspin', 'spin', -2, 2, 0.05, ui.wspin, (v) => (v ? v.toFixed(2) : 'still'), (v) => set('wspin', v));
+    refs.wgrid = row('dmWgrid', 'grid', 0, 1, 0.05, ui.wgrid, (v) => (v ? v.toFixed(2) : 'off'), (v) => set('wgrid', v));
+
     sheet.append(
       sec('Auto dimensions',
         el('div', { className: 'actions' }, refs.autoBtn),
@@ -909,7 +1031,7 @@ export function install(ctx) {
         refs.clock),
       sec('Plane sources',
         ...refs.srcSel.map(({ p, s }) => el('div', { className: 'field' }, el('label', { htmlFor: s.id, textContent: p.label }), s, el('span'))),
-        hint('Any picture on any plane. A plane block can choose too, with src = 0 … 12; that wins over the menu.')),
+        hint('Any picture on any plane. A plane block can choose too, with src = 0 … 13; that wins over the menu.')),
       sec('4D fractal dive',
         el('div', { className: 'rows' }, refs.phi.wrap, refs.dive.wrap, refs.twist.wrap), refs.cSeg,
         el('div', { className: 'actions' }, newDiveBtn), refs.jbStatus,
@@ -921,6 +1043,8 @@ export function install(ctx) {
         hint('dz/dt = f(z) walked along the time compass. Gold dots are centres, green are sinks, red are sources: turn θ and they trade places.')),
       sec('Oscilloscope', refs.oSeg, el('div', { className: 'rows' }, refs.orate.wrap), el('div', { className: 'actions' }, kickBtn),
         hint('Four complex variables w, x, y, z, each in its own complex plane, all following the time compass. Hénon–Heiles is a true complex-time flow; when it meets a singularity it starts again and oblow pulses. Equations read owr, owi … ozr, ozi (−1 to 1).')),
+      sec('Complex warp', refs.wSeg, refs.wInSeg, el('div', { className: 'rows' }, refs.wamt.wrap, refs.wspin.wrap, refs.wgrid.wrap),
+        hint('A live picture seen through a complex map, mirror-tiled so it covers the whole plane. Put it on a plane as source 13 (Complex warp). Real time spins the map, imaginary time breathes it in and out, backward time spins it the other way. log z rolls the picture into a spiral tunnel: imaginary time flies down it forever, and amount sets how many arms. Grid draws where the square grid lands. The camera block can steer it with wsel, wamt, wspin and wgrid.')),
     );
   }
 
@@ -939,7 +1063,8 @@ export function install(ctx) {
       if (document.activeElement !== s) s.value = String(ui.src[i] || 0);
     });
     setRow(refs.phi, ui.phi); setRow(refs.dive, ui.dive); setRow(refs.twist, ui.twist); setRow(refs.span, ui.span); setRow(refs.orate, ui.orate);
-    mark(refs.cSeg, ui.c); mark(refs.fSeg, ui.fsel); mark(refs.oSeg, ui.osys);
+    setRow(refs.wamt, ui.wamt); setRow(refs.wspin, ui.wspin); setRow(refs.wgrid, ui.wgrid);
+    mark(refs.cSeg, ui.c); mark(refs.fSeg, ui.fsel); mark(refs.oSeg, ui.osys); mark(refs.wSeg, ui.wsel); mark(refs.wInSeg, ui.win);
     refreshClock();
   }
   let clockTick = 0;
@@ -960,6 +1085,7 @@ export function install(ctx) {
       theta: Math.round(wrapDeg(ui.theta)), phi: Math.round(ui.phi * 2) / 2, dive: Math.round(ui.dive * 100) / 100, twist: Math.round(ui.twist * 100) / 100,
       c: ui.c, osys: ui.osys, fsel: ui.fsel, src: [...ui.src],
       auto: ui.auto, pace: ui.pace, autoOff: [...ui.autoOff], autoGroups: AUTO_GROUPS, autoNext: autoNext(),
+      wsel: ui.wsel, win: ui.win, warps: WARPS, warpInputs: WARP_INPUTS,
       depth: Math.round(jb.depth * 10) / 10, steering: Math.abs(live.theta - ui.theta * DEG) > 1e-6,
       sources: allSources().map((s) => [s.id, s.name]), cs: C_PRESETS.map((p) => p[0]), systems: SYSTEMS, flows: FLOWS,
     };
@@ -968,7 +1094,7 @@ export function install(ctx) {
   return {
     get theta() { return live.theta; },
     get autoOn() { return ui.auto; },
-    step, fillInputs, camDefaults, fromCamera, planeSrc, source, render, set, status, syncUI,
-    debug: { jb, live, sc, lz, jbIterate, jbRender, jbRefs, toFix, fromFix, newDive, ui, timers, tweens },
+    step, fillInputs, camDefaults, fromCamera, planeSrc, source, render, set, status, syncUI, reads,
+    debug: { jb, live, sc, lz, wp, jbIterate, jbRender, jbRefs, toFix, fromFix, newDive, ui, timers, tweens },
   };
 }
