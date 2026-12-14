@@ -16,6 +16,7 @@ By xik6 (William Victor Newbold).
 - **Dimensions (v0.5).** Complex time turns every equation's clock forward, backward or into imaginary time. Four new pictures can go on any plane: a deep dive through the 4D Julia–Mandelbrot object, the Lorenz system in complex time, a complex flow field, and an oscilloscope of four complex variables w, x, y, z.
 - **Auto dimensions (v0.8).** Every operator in Dimensions changes by itself, each on its own timer: the time compass glides between its four directions, each plane mixes in new pictures from its menu, and the fractal, flow field and oscilloscope pick new settings.
 - **Complex warp (v0.9).** Any live picture, the Stream by default, bent through a complex map: z², exp z, 1/z, sin z, or log z, which rolls it into an endless spiral tunnel. The time compass spins it, breathes it and flies down the tunnel.
+- **Covered windows keep running (v0.10).** Chrome stops drawing a window that other windows cover, so OBS window capture froze any Nested Dimensions window that wasn't in front. The Mac launcher now switches that off more thoroughly, and a window that did pause says so, in the window and in the control panel.
 - **Mac launcher (v0.3).** Double-click to open it in its own browser, with sound that starts by itself and windows that reopen if they close.
 - **Equations.** The camera and each plane run a small MilkDrop-flavoured program every frame that sets position, rotation, scale, opacity and glow from time, audio, tracks and MIDI. Edit them live in the page.
 - **Trails.** MilkDrop-style feedback behind everything: each frame zooms, turns and fades the last one.
@@ -188,7 +189,7 @@ The control panel has the same controls for each window under **Dimensions**.
 To put the launcher on your Desktop, or to update it, paste this into Terminal:
 
 ```
-curl -fsSL "https://m8w.github.io/nested-dimensions/launch/install-mac.sh?v=4" | bash
+curl -fsSL "https://m8w.github.io/nested-dimensions/launch/install-mac.sh?v=5" | bash
 ```
 
 Then double-click **Nested Dimensions** on the Desktop. It opens the control panel and the visuals windows that were open last time (window 1 the first time), in their own Chrome (Edge, Brave or Chromium also work), where:
@@ -199,6 +200,16 @@ Then double-click **Nested Dimensions** on the Desktop. It opens the control pan
 - everything opens again if the browser closes or crashes.
 
 It uses its own browser profile, so your everyday Chrome is untouched. macOS opens that browser as its own app, so the microphone, camera and MIDI permissions belong to it; Terminal never asks for them. Allow them once and they're remembered.
+
+### Two or more windows in OBS
+
+Chrome stops drawing any window that other windows cover, to save power, and OBS window capture then shows its last picture, frozen. That's why a Nested Dimensions window froze unless it was in front of everything. Windows started from the launcher keep running when covered, so for OBS:
+
+1. Update the launcher with the line above (v0.10 adds a second switch for newer Chrome on macOS).
+2. Quit the launcher with Control-C, then double-click it again, so Chrome restarts with the switches. A Chrome that was already open keeps its old ones.
+3. Open the second window from the control panel (**New visuals window**), not from your everyday Chrome, and capture each window in OBS by its title ("Nested Dimensions", "Nested Dimensions 2" …).
+
+If a window still pauses, it says so when it comes back, and its card in the control panel shows **covered: visuals paused**. The control panel shows a warning at the top when it isn't running in the launcher's browser.
 
 - **Lost the control panel?** Double-click the launcher again; it brings the panel back without restarting anything.
 - **Stop it:** press Control-C in the launcher's Terminal window. Only that window; other Terminal windows keep running.

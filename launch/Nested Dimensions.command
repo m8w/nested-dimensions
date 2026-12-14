@@ -48,6 +48,7 @@ FLAGS=(
   --disable-background-timer-throttling
   --disable-renderer-backgrounding
   --disable-backgrounding-occluded-windows
+  --disable-features=MacWebContentsOcclusion,CalculateNativeWinOcclusion
   --window-position=0,0
   --window-size=580,1000
 )

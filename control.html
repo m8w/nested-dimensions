@@ -110,6 +110,7 @@ textarea {
     </div>
   </header>
   <p class="hint">Every Nested Dimensions window on this computer shows up here, and changes take effect in it straight away, even when it’s fullscreen in its own Space. <b>Show</b> brings a window to the front. <b>Fill screen</b> makes it cover its display while staying on the normal desktop. For true fullscreen, press <kbd>⌃⌘F</kbd> inside that window; you can keep editing it from here.</p>
+  <div class="banner" id="covered" hidden><p>This browser pauses any visuals window that other windows cover, so OBS window capture freezes it. Start Nested Dimensions from the Mac launcher (see the README) and every window keeps running, covered or not.</p></div>
   <div class="banner" id="blocked" hidden><p>The browser blocked opening a window. Press the button to open it.</p><button class="primary" id="blockedBtn" type="button">Open window</button></div>
   <div id="list"></div>
   <section class="editor" id="editor" hidden aria-label="Equations">
@@ -131,6 +132,9 @@ textarea {
   window.name = 'nd-control';
   const params = new URLSearchParams(location.search);
   const LAUNCH = params.has('launch');
+  // The launcher's browser profile remembers that it is the launcher's, so every window in it knows (v0.10).
+  if (LAUNCH) { try { localStorage.setItem('nd.launcher', '1'); } catch (e) { /* storage off */ } }
+  const LAUNCHED = (() => { try { return localStorage.getItem('nd.launcher') === '1'; } catch (e) { return false; } })();
   const chan = 'BroadcastChannel' in window ? new BroadcastChannel('nested-dimensions') : null;
   const SAVED_KEY = 'nd.control.windows';
   const BLOCKS = [['camera', 'Camera'], ['mdA', 'MilkDrop A'], ['stream', 'Stream'], ['mdB', 'MilkDrop B'], ['nest', 'Nested']];
@@ -331,7 +335,8 @@ textarea {
     const chips = [];
     if (w.stale) chips.push(['not answering', true]);
     if (s.full) chips.push(['fullscreen', false]);
-    if (!s.visible) chips.push(['hidden: visuals paused', true]);
+    if (!s.visible) chips.push([s.launcher ? 'covered or minimized: visuals paused' : 'covered: visuals paused, OBS sees a frozen picture', true]);
+    else if (s.paused && !s.launcher) chips.push([`paused ${s.paused}× while covered`, true]);
     if (s.audio.blocked) chips.push(['audio waiting for a click in that window', true]);
     c.chips.replaceChildren(...chips.map(([t, warn]) => el('span', { className: 'chip' + (warn ? ' warn' : ''), textContent: t })));
     c.bare.textContent = s.bare ? 'Show controls' : 'Hide controls';
@@ -481,6 +486,7 @@ textarea {
   }, 1000);
 
   chan.postMessage({ t: 'ping' });
+  $('covered').hidden = LAUNCHED || !/Mac/.test(navigator.platform || navigator.userAgent);
   render();
   // When the launcher opens the panel, bring back the windows that were open last time (window 1 the first time).
   setTimeout(() => {

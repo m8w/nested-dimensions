@@ -178,7 +178,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
 
 <header class="mast" id="mast">
   <div class="plate ident">
-    <div class="wordmark">nested dimensions<small id="verTag">v0.9</small></div>
+    <div class="wordmark">nested dimensions<small id="verTag">v0.10</small></div>
     <div class="readout"><b id="sceneLabel">orbit</b> · <span id="fpsLabel">-- fps</span> · <span id="audioLabel">no audio</span></div>
     <div class="now" id="nowLine" hidden><b>♪</b><span id="nowTitle"></span></div>
     <div class="presets">
@@ -1693,7 +1693,28 @@ async function updateWakeLock() {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && audio.ctx && engine.mode !== 'off' && !engine.paused) audio.ctx.resume().catch(() => {});
   updateWakeLock();
+  noteCovered();
 });
+
+// Covered windows (v0.10). Chrome stops drawing a window that other windows cover, so OBS window capture
+// shows a frozen picture. The Mac launcher starts Chrome with that switched off. A window that was paused
+// while covered says so when it comes back, and tells the control panel, so you know which one froze.
+// The launcher's own browser profile carries a mark ('nd.launcher'), set by the control panel it opens.
+const LAUNCHED = (() => { try { return localStorage.getItem('nd.launcher') === '1'; } catch (e) { return false; } })();
+let hiddenSince = document.visibilityState === 'visible' ? 0 : performance.now(), pausedCount = 0, coverHintShown = false;
+function noteCovered() {
+  if (document.visibilityState !== 'visible') { if (!hiddenSince) hiddenSince = performance.now(); return; }
+  if (!hiddenSince) return;
+  const away = (performance.now() - hiddenSince) / 1000;
+  hiddenSince = 0;
+  if (away < 2) return;
+  pausedCount++;
+  if (coverHintShown || !STANDALONE) return;
+  coverHintShown = true;
+  toast(LAUNCHED
+    ? `Chrome paused this window for ${Math.round(away)} s while it was covered or minimized, even from the launcher. Double-click the launcher again after updating it (see the README), or keep the window uncovered.`
+    : `This window paused for ${Math.round(away)} s while other windows covered it, so OBS saw a frozen picture. Chrome pauses covered windows. Start Nested Dimensions from the Mac launcher and covered windows keep running.`, 12000);
+}
 
 /* live input: reconnects by itself when the device drops */
 function liveConstraints(id) {
@@ -3117,13 +3138,13 @@ if (prefs.bare ?? FROM_PANEL) setBare(true, true);   // controls stay hidden in 
    can be edited from the panel, even one sitting fullscreen in its own Space. */
 const SID = Math.random().toString(36).slice(2, 10);
 let remote = null;
-if (WID !== '1') $('verTag').textContent = `v0.9 · window ${WID}`;
+if (WID !== '1') $('verTag').textContent = `v0.10 · window ${WID}`;
 function remoteStatus() {
   const t = engine.lastStarted && engine.lastStarted.lane.cur === engine.lastStarted ? engine.lastStarted : null;
   const clip = bg.fading && bg.b ? bg.b : bg.a;
   return {
     wid: WID, sid: SID, title: document.title, scene: state.sceneName, scenes: SCENES.map((x) => x.name),
-    fps: Math.round(fps), visible: document.visibilityState === 'visible', full: !!document.fullscreenElement, bare, speed,
+    fps: Math.round(fps), visible: document.visibilityState === 'visible', launcher: LAUNCHED, paused: pausedCount, full: !!document.fullscreenElement, bare, speed,
     popup: !!window.opener, presets: milkdrops.map((m) => (m.ok ? m.name : 'built-in shader')),
     audio: {
       mode: engine.mode, label: audioLabelText(), now: t ? t.info.title : '', link: t ? t.info.link : '',
