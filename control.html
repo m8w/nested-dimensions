@@ -242,7 +242,8 @@ textarea {
     c.scene.addEventListener('change', () => send(sid, 'scene', c.scene.value));
     c.presets = el('div', { className: 'now' });
     c.auto = btn('Auto scenes', () => send(sid, 'auto', !w.s.auto));
-    c.klein = btn('Klein bottles', () => send(sid, 'klein', !w.s.klein));   // v0.11: every solid a Klein bottle
+    // Solids (v0.11, v0.12): boxes as the scene sets them, every solid a Klein bottle, or morphing between forms
+    c.solids = seg([['box', 'Boxes'], ['klein', 'Klein bottles'], ['morph', 'Morphing']], (m) => send(sid, 'solids', m));
     c.speed = slider('speed', 0, 2, 0.05, (v) => v.toFixed(2), (v) => send(sid, 'speed', v));
 
     c.audioSeg = seg(AUDIO, (m) => send(sid, m === 'live' ? 'live' : 'audioMode', m));
@@ -300,7 +301,8 @@ textarea {
     const rows = el('div', { className: 'rows' },
       el('div', { className: 'row' }, el('span', { textContent: 'Scene' }), el('div', { className: 'stack' },
         el('div', { className: 'line' }, c.scene, btn('Next scene', () => send(sid, 'nextScene')), btn('New MilkDrop', () => send(sid, 'presets'))),
-        el('div', { className: 'line' }, c.auto, c.klein),
+        el('div', { className: 'line' }, c.auto),
+        c.solids,
         c.presets, c.speed.wrap)),
       el('div', { className: 'row' }, el('span', { textContent: 'Audio' }), el('div', { className: 'stack' },
         c.audioSeg, c.audioNow,
@@ -350,9 +352,8 @@ textarea {
       c.auto.setAttribute('aria-pressed', String(!!s.auto));
       c.auto.textContent = s.auto ? `Auto scenes: on · next in ${s.autoIn ?? '…'} s` : 'Auto scenes: off';
     }
-    c.klein.hidden = s.klein === undefined;   // windows before v0.11 have no Klein bottles
-    c.klein.setAttribute('aria-pressed', String(!!s.klein));
-    c.klein.textContent = s.klein ? 'Klein bottles: on' : 'Klein bottles: off';
+    c.solids.hidden = s.solids === undefined;   // windows before v0.12 have no Solids switch
+    for (const b of c.solids.children) b.setAttribute('aria-checked', String(b.dataset.value === s.solids));
     for (const b of c.audioSeg.children) b.setAttribute('aria-checked', String(b.dataset.value === s.audio.mode));
     link(c.audioNow, s.audio.now ? `♪ ${s.audio.now}` : s.audio.label, s.audio.link);
     c.pause.textContent = s.audio.paused ? 'Play' : 'Pause';
