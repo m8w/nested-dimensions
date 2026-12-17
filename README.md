@@ -16,11 +16,12 @@ By xik6 (William Victor Newbold).
 - **Dimensions (v0.5).** Complex time turns every equation's clock forward, backward or into imaginary time. Four new pictures can go on any plane: a deep dive through the 4D Julia–Mandelbrot object, the Lorenz system in complex time, a complex flow field, and an oscilloscope of four complex variables w, x, y, z.
 - **Auto dimensions (v0.8).** Every operator in Dimensions changes by itself, each on its own timer: the time compass glides between its four directions, each plane mixes in new pictures from its menu, and the fractal, flow field and oscilloscope pick new settings.
 - **Complex warp (v0.9).** Any live picture, the Stream by default, bent through a complex map: z², exp z, 1/z, sin z, or log z, which rolls it into an endless spiral tunnel. The time compass spins it, breathes it and flies down the tunnel.
+- **Klein bottles (v0.11).** Any solid can become a Klein bottle with its MilkDrop picture, or the Stream, wrapped seamlessly round it. The screen rolls into a tube, rings round and passes through itself. One switch turns every solid into a bottle, and the new **klein** scene shows them off.
 - **Covered windows keep running (v0.10).** Chrome stops drawing a window that other windows cover, so OBS window capture froze any Nested Dimensions window that wasn't in front. The Mac launcher now switches that off more thoroughly, and a window that did pause says so, in the window and in the control panel.
 - **Mac launcher (v0.3).** Double-click to open it in its own browser, with sound that starts by itself and windows that reopen if they close.
 - **Equations.** The camera and each plane run a small MilkDrop-flavoured program every frame that sets position, rotation, scale, opacity and glow from time, audio, tracks and MIDI. Edit them live in the page.
 - **Trails.** MilkDrop-style feedback behind everything: each frame zooms, turns and fades the last one.
-- **Seven scenes:** orbit, stack, tunnel, lissajous, and three for the add-ins, dimensions, oscilloscope and warp.
+- **Eight scenes:** orbit, stack, tunnel, lissajous, klein, and three for the add-ins, dimensions, oscilloscope and warp.
 - **Video and MIDI:** video files anywhere; live video (OBS Virtual Camera, a webcam) and Web MIDI where the browser allows them.
 - **Scene files.** A scene is plain JSON, so it can be saved, shared, generated and sequenced.
 
@@ -57,6 +58,16 @@ Every screen is one mesh that morphs between three forms, with the picture wrapp
 - `depth` 0 is a flat screen. Raise it and the screen deepens into a box; around 0.9 a 16:9 screen becomes roughly a cube.
 - `round` 0 is a box and 1 is a sphere. Values in between give rounded boxes.
 - `relief` raises the surface by the picture's own brightness: 0.1 is gentle, 0.5 is strong, and negative values carve in. A MilkDrop preset or a video becomes a moving landscape on the solid.
+
+### Klein bottles (v0.11)
+
+`klein` turns a solid into a Klein bottle: 0 is the solid above and 1 is the bottle. On the way, the screen rolls up into a tube along its height, the tube bends round into a ring along its width, and the ring passes through itself into the bottle, its neck going in through its own side and opening into its base. A Klein bottle has only one side, so the picture is on the surface inside and out.
+
+The picture is mirrored twice each way across the surface, so it meets itself without a seam wherever the surface joins up. `relief` still raises the surface by the picture's brightness, and the bottle moves, turns and scales with the plane like any solid. Its size follows the picture's, as the box does.
+
+- **Klein bottles switch:** the **Klein bottles** button, the **L** key, or the switch on the window's card in the control panel turns every solid except the nested screen into a bottle. Turning it on or off morphs them over five seconds. Each window remembers its own setting.
+- **The klein scene:** three bottles orbit the nested screen while the camera circles them. Each one unrolls into a screen now and then and rolls back up.
+- **In your own equations:** set `klein` on any plane, for example `klein = 0.5 + 0.5*sin(time*0.1);`. The nested screen becomes a bottle too if you set it there.
 
 The width and height come from the source's proportions, so a 4:3 video makes a 4:3 solid. The solids are shaded by how they face the camera, so they read as volumes. The scenes use them: in **orbit** three solids breathe between screen, cube and sphere around the nested screen, in **tunnel** they tumble towards you, and in **lissajous** their surfaces rise with the mids. **stack** keeps flat layers.
 
@@ -230,7 +241,7 @@ If a window still pauses, it says so when it comes back, and its card in the con
 
 The page remembers the audio source, camera and MIDI, so after a reload (or an 11:45 cycle restart) it reconnects everything the browser has already allowed.
 
-Keys: **H** controls · **F** fullscreen · **C** control panel · **S** next scene · **A** auto scenes on/off · **M** auto dimensions on/off · **N** new MilkDrop presets · **K** skip track · **B** next background clip · **E** equations · **D** dimensions · **Ctrl/⌘ + Enter** apply an edit.
+Keys: **H** controls · **F** fullscreen · **C** control panel · **S** next scene · **A** auto scenes on/off · **L** Klein bottles on/off · **M** auto dimensions on/off · **N** new MilkDrop presets · **K** skip track · **B** next background clip · **E** equations · **D** dimensions · **Ctrl/⌘ + Enter** apply an edit.
 
 ## The equation language
 
@@ -273,6 +284,7 @@ sx = 1.9 + bass*0.2; sy = sx;
 | `sx`, `sy`, `sz` | scale (a 16:9 screen is 1.6 × 0.9 at scale 1); `sz` follows `sx` and `sy` unless set |
 | `depth`, `round` | solid form: `depth` 0 flat, ~0.9 a cube; `round` 0 box, 1 sphere |
 | `relief` | the picture's brightness pushes the surface out (negative carves in) |
+| `klein` | 0 the solid as set above, 1 a Klein bottle |
 | `a` | opacity, 0–1 |
 | `add` | 1 for additive glow, 0 for normal blending |
 | `bright` | colour gain |

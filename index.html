@@ -178,7 +178,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
 
 <header class="mast" id="mast">
   <div class="plate ident">
-    <div class="wordmark">nested dimensions<small id="verTag">v0.10</small></div>
+    <div class="wordmark">nested dimensions<small id="verTag">v0.11</small></div>
     <div class="readout"><b id="sceneLabel">orbit</b> · <span id="fpsLabel">-- fps</span> · <span id="audioLabel">no audio</span></div>
     <div class="now" id="nowLine" hidden><b>♪</b><span id="nowTitle"></span></div>
     <div class="presets">
@@ -219,7 +219,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
         <dt>i, n, aspect</dt><dd>plane number (0 MilkDrop A, 1 Stream, 2 MilkDrop B, 3 Nested), plane count, screen width ÷ height</dd>
         <dt>q1 – q8</dt><dd>set in the Camera block, readable in every plane</dd>
         <dt>plane outputs</dt><dd>x y z position · rx ry rz rotation in radians · sx sy scale (sz follows them unless set) · a opacity · add 1 for additive glow · bright gain</dd>
-        <dt>solid outputs</dt><dd>depth: 0 a flat screen, 0.9 about a cube · round: 0 a box, 1 a sphere · relief: the picture’s brightness pushes the surface out (0.1 gentle, 0.5 strong, negative carves in)</dd>
+        <dt>solid outputs</dt><dd>depth: 0 a flat screen, 0.9 about a cube · round: 0 a box, 1 a sphere · relief: the picture’s brightness pushes the surface out (0.1 gentle, 0.5 strong, negative carves in) · klein: 0 the solid above, 1 a Klein bottle (the screen rolls into a tube, rings round and passes through itself)</dd>
         <dt>camera outputs</dt><dd>cx cy cz position · tx ty tz target · fov in degrees · roll · fit distance multiplier · zoom, rot, decay for trails (decay 0 turns them off)</dd>
         <dt>background outputs</dt><dd>set in the Camera block: bg brightness (1 = the level slider, 0 hides it) · bgzoom · bgrot in radians · bgx bgy pan</dd>
         <dt>complex time</dt><dd>tim is the imaginary part of the clock (time is the real part) · theta, set in the Camera block, turns the clock: 0 forward, pi backward, pi/2 imaginary</dd>
@@ -303,6 +303,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
     <button class="key primary" id="btnStart" type="button" hidden>Start audio</button>
     <button class="key" id="btnScene" type="button">Scene: orbit</button>
     <button class="key" id="btnAuto" type="button" aria-pressed="true" title="Change scene by itself every minute or so (A)">Auto scenes</button>
+    <button class="key" id="btnKlein" type="button" aria-pressed="false" title="Turn every solid into a Klein bottle (L)">Klein bottles</button>
     <button class="key" id="btnPresets" type="button">New MilkDrop</button>
     <button class="key" id="btnSources" type="button" aria-pressed="false">Sources</button>
     <button class="key" id="btnSkip" type="button" hidden>Skip track</button>
@@ -824,6 +825,42 @@ const SCENES = [
         'a = 0.7;'),
     },
   },
+  {
+    name: 'klein',
+    camera: lines(
+      '// Klein bottles (v0.11): the MilkDrop pictures and the Stream wrapped round one-sided surfaces.',
+      '// The camera circles slowly, so you see the neck pass through the side and back into the base.',
+      'cx = sin(time*0.05)*7.2;',
+      'cz = cos(time*0.05)*7.2;',
+      'cy = 1.1 + sin(time*0.037)*0.9;',
+      'fov = 55;',
+      'zoom = 1.008; rot = 0.0012; decay = 0.86;',
+      'bgzoom = 1.06 + bass_att*0.02; bgx = -cx*0.012;',
+      'q1 = time*0.13;'),
+    planes: trio(lines(
+      '// Three solids orbit the nested screen. Each one unrolls into a screen now and then,',
+      '// then rolls up, rings round and passes through itself into a Klein bottle again.',
+      'ph = q1 + i*tau/3;',
+      'x = cos(ph)*2.9;',
+      'z = sin(ph)*2.9;',
+      'y = sin(time*0.3 + i*1.7)*0.35;',
+      'ry = time*0.17 + i*2.1;',
+      'rx = sin(time*0.13 + i)*0.45;',
+      'rz = sin(time*0.09 + i*2)*0.3;',
+      'sx = 1.35 + bass*0.1; sy = sx;',
+      '// klein: 0 the usual solid, 1 a Klein bottle',
+      'klein = clamp(0.55 + 0.9*sin(time*0.045 + i*2.1), 0, 1);',
+      '// while it is a screen, it is a rounded box',
+      'depth = 0.5; round = 0.4;',
+      'relief = 0.05 + 0.12*bass_att;',
+      'bright = 1 + onset*0.4;'), lines(
+      '// the whole scene, nested behind the bottles',
+      'z = -3.6;',
+      'ry = sin(time*0.09)*0.4;',
+      'rz = time*0.025;',
+      'sx = 3.2; sy = sx;',
+      'a = 0.75;')),
+  },
 ];
 
 /* ------------------------------------------------------------------ renderer */
@@ -952,10 +989,65 @@ void main() {
   vShade = mix(1.0, 0.4 + 0.6 * facing, solid * 0.85);
   gl_Position = projectionMatrix * mv;
 }`;
+// Klein bottles (v0.11). A box can't be bent into a Klein bottle, so every screen also carries a grid that can.
+// As klein goes from 0 to 1 the screen rolls into a tube, the tube bends round into a ring, and the ring passes
+// through itself into a Klein bottle. The picture is mirrored twice each way, so it meets itself without a seam
+// wherever the surface joins up, and its brightness still raises the surface (relief).
+const KLEIN_VS = `
+uniform sampler2D map;
+uniform vec2 uSize;
+uniform float uRelief;
+uniform float uKlein;
+varying vec2 vUv;
+varying float vShade;
+const float TAU = 6.2831853;
+float kA, kB, kC, kS;
+// Robert Israel's Klein bottle: u runs round the loop (0 to pi), v round the tube. Centred and upright.
+vec3 bottle(float u, float v) {
+  float c = cos(u), s = sin(u), cv = cos(v), sv = sin(v);
+  float c2 = c * c, c3 = c2 * c, c4 = c2 * c2, c5 = c4 * c, c6 = c4 * c2, c7 = c6 * c;
+  float x = -2.0 / 15.0 * c * (3.0 * cv - 30.0 * s + 90.0 * c4 * s - 60.0 * c6 * s + 5.0 * c * cv * s);
+  float y = -1.0 / 15.0 * s * (3.0 * cv - 3.0 * c2 * cv - 48.0 * c4 * cv + 48.0 * c6 * cv - 60.0 * s
+    + 5.0 * c * cv * s - 5.0 * c3 * cv * s - 80.0 * c5 * cv * s + 80.0 * c7 * cv * s);
+  float z = 2.0 / 15.0 * (3.0 + 5.0 * c * s) * sv;
+  return vec3(x - 0.1534, y - 2.1032, z);
+}
+vec3 shape(vec2 st) {
+  float W = uSize.x, H = uSize.y;
+  // 1. roll the screen up into a tube, round its height
+  float a = max(kA, 1e-4);
+  float r = H / (TAU * a), th = (st.y - 0.5) * TAU * a;
+  float A = r * sin(th), B = -(r * (1.0 - cos(th)) - r * a * a);
+  // 2. bend the tube round into a ring, along its width
+  float b = max(kB, 1e-4);
+  float R = W / (TAU * b), ph = (st.x - 0.5) * TAU * b;
+  vec3 ring = vec3(R * sin(ph), R * b * b - R * (1.0 - cos(ph)), 0.0) + A * vec3(sin(ph), cos(ph), 0.0) + vec3(0.0, 0.0, B);
+  // 3. the ring passes through itself and becomes the bottle
+  return mix(ring, bottle(st.x * 3.14159265, st.y * TAU) * kS, kC);
+}
+float tri(float x) { return 1.0 - abs(1.0 - 2.0 * fract(x)); }
+void main() {
+  kA = smoothstep(0.0, 0.4, uKlein); kB = smoothstep(0.3, 0.7, uKlein); kC = smoothstep(0.6, 1.0, uKlein);
+  kS = 0.72 * (uSize.x + uSize.y) / 4.2064;
+  vec2 st = uv;
+  // mirrored twice each way: seamless where the tube closes, where the ring closes and where the bottle joins
+  vUv = mix(st, vec2(tri(st.x), tri(st.y + 0.25)), kA);
+  vec3 pos = shape(st);
+  vec3 n = cross(shape(st + vec2(0.0015, 0.0)) - pos, shape(st + vec2(0.0, 0.0015)) - pos);
+  float nl = length(n);
+  n = nl > 1e-12 ? n / nl : vec3(0.0, 0.0, 1.0);
+  if (uRelief != 0.0) pos += n * dot(texture2D(map, vUv).rgb, vec3(0.299, 0.587, 0.114)) * uRelief;
+  vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+  float facing = abs(dot(normalize(normalMatrix * n), normalize(-mv.xyz)));
+  float solid = clamp(kA * 1.5 + abs(uRelief) * 3.0, 0.0, 1.0);
+  vShade = mix(1.0, 0.4 + 0.6 * facing, solid * 0.85);
+  gl_Position = projectionMatrix * mv;
+}`;
 const SCREEN_FS = `
 uniform sampler2D map;
 uniform vec2 uSize;
 uniform float uAlpha;
+uniform float uMul;
 uniform float uBright;
 uniform float uFrame;
 varying vec2 vUv;
@@ -963,7 +1055,7 @@ varying float vShade;
 void main() {
   vec4 tex = texture2D(map, vUv);
   vec3 col = tex.rgb * uBright;
-  float a = uAlpha;
+  float a = uAlpha * uMul;
   if (uFrame > 0.5) {
     // the nested screen: dimmed a little so the recursion recedes, inside a thin gold frame;
     // where the recorded frame was empty it stays open, so the background shows inside it too
@@ -1039,6 +1131,8 @@ void main() {
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.05, 200);
 const SCREEN_GEO = coarse ? new THREE.BoxGeometry(1, 1, 1, 32, 18, 18) : new THREE.BoxGeometry(1, 1, 1, 48, 28, 28);
+// the Klein grid: its segments are multiples of 4, so the mirror lines of the picture fall on its vertices
+const KLEIN_GEO = coarse ? new THREE.PlaneGeometry(1, 1, 96, 40) : new THREE.PlaneGeometry(1, 1, 160, 64);
 const FULL_GEO = new THREE.PlaneGeometry(2, 2);
 const BLACK_TEX = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
 BLACK_TEX.needsUpdate = true;
@@ -1080,13 +1174,25 @@ for (const key of PLANE_KEYS) {
     uniforms: {
       map: { value: BLACK_TEX }, uSize: { value: new THREE.Vector2(1.6, 0.9) }, uDepth: { value: 0 }, uRound: { value: 0 },
       uRelief: { value: 0 }, uAlpha: { value: 1 }, uBright: { value: 1 }, uFrame: { value: key === 'nest' ? 1 : 0 },
+      uKlein: { value: 0 }, uMul: { value: 1 },
     },
     vertexShader: SCREEN_VS, fragmentShader: SCREEN_FS, transparent: true, depthWrite: false, side: THREE.FrontSide,
   });
   const mesh = new THREE.Mesh(SCREEN_GEO, mat);
   mesh.frustumCulled = false;      // the shader reshapes it beyond the cube's bounds
   scene.add(mesh);
-  planes[key] = { key, mesh, mat, srcAspect: 16 / 9, own: { tex: BLACK_TEX, aspect: 16 / 9 }, src: 0 };
+  // The Klein bottle rides on the screen's mesh, so it moves, turns and scales with it. It shares the screen's
+  // picture, size, relief, brightness and opacity; only its share of the crossfade (uMul) is its own.
+  const u = mat.uniforms;
+  const kmat = new THREE.ShaderMaterial({
+    uniforms: { map: u.map, uSize: u.uSize, uRelief: u.uRelief, uAlpha: u.uAlpha, uBright: u.uBright, uFrame: u.uFrame, uKlein: u.uKlein, uMul: { value: 0 } },
+    vertexShader: KLEIN_VS, fragmentShader: SCREEN_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+  kmat.visible = false;
+  const kmesh = new THREE.Mesh(KLEIN_GEO, kmat);
+  kmesh.frustumCulled = false;
+  mesh.add(kmesh);
+  planes[key] = { key, mesh, mat, kmesh, kmat, srcAspect: 16 / 9, own: { tex: BLACK_TEX, aspect: 16 / 9 }, src: 0 };
 }
 // Point a screen at its own picture. The solid's proportions follow the picture's, kept between portrait and wide.
 // When a plane shows another source (src), its own picture is kept for when it comes back.
@@ -2010,7 +2116,7 @@ function nextScene() {
 const inputs = Object.create(null);
 const CAM_DEFAULTS = { cx: 0, cy: 0, cz: 6, tx: 0, ty: 0, tz: 0, fov: 55, roll: 0, zoom: 1, rot: 0, decay: 0, bg: 1, bgzoom: 1, bgrot: 0, bgx: 0, bgy: 0 };
 const bgLook = { level: 1, zoom: 1, rot: 0, x: 0, y: 0 };
-const PLANE_DEFAULTS = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 0, a: 1, add: 0, bright: 1, depth: 0, round: 0, relief: 0 };
+const PLANE_DEFAULTS = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 0, a: 1, add: 0, bright: 1, depth: 0, round: 0, relief: 0, klein: 0 };
 const extra = Object.create(null);
 
 function runBlock(key, defaults) {
@@ -2052,6 +2158,8 @@ function applyLook(plane, v, shown = 1) {
   u.uDepth.value = clamp(num(v.depth, 0), 0, 8);
   u.uRound.value = clamp(num(v.round, 0), 0, 1);
   u.uRelief.value = clamp(num(v.relief, 0), -2, 2);
+  // the Klein bottles switch turns every solid but the nested screen into a bottle; equations can still set klein
+  u.uKlein.value = clamp(Math.max(num(v.klein, 0), plane.key === 'nest' ? 0 : kleinAll.level), 0, 1);
   u.uSize.value.set(0.9 * plane.srcAspect, 0.9);
   plane.mesh.visible = a > 0.002;
 }
@@ -2069,7 +2177,7 @@ function startGlide() {
     const p = planes[key], u = p.mat.uniforms;
     glide.planes[key] = {
       pos: p.mesh.position.clone(), q: p.mesh.quaternion.clone(), scale: p.mesh.scale.clone(),
-      depth: u.uDepth.value, round: u.uRound.value, relief: u.uRelief.value, alpha: p.mesh.visible ? u.uAlpha.value : 0, bright: u.uBright.value,
+      depth: u.uDepth.value, round: u.uRound.value, relief: u.uRelief.value, klein: u.uKlein.value, alpha: p.mesh.visible ? u.uAlpha.value : 0, bright: u.uBright.value,
     };
   }
 }
@@ -2098,10 +2206,48 @@ function applyGlide() {
     u.uDepth.value = lerp(s0.depth, u.uDepth.value, k);
     u.uRound.value = lerp(s0.round, u.uRound.value, k);
     u.uRelief.value = lerp(s0.relief, u.uRelief.value, k);
+    u.uKlein.value = lerp(s0.klein, u.uKlein.value, k);
     u.uBright.value = lerp(s0.bright, u.uBright.value, k);
     const a = lerp(s0.alpha, m.visible ? u.uAlpha.value : 0, k);
     u.uAlpha.value = a;
     m.visible = a > 0.002;
+  }
+}
+
+/* Klein bottles (v0.11): one switch turns every solid but the nested screen into a Klein bottle. Turning it on
+   or off morphs them over a few seconds. Equations can also set klein on any plane, switch or no switch. */
+const KLEIN_MORPH_S = 5;
+const kleinAll = { on: prefs.klein === true, level: prefs.klein === true ? 1 : 0, t: performance.now() };
+function setKlein(on) {
+  kleinAll.on = !!on;
+  prefs.klein = kleinAll.on;
+  savePrefs();
+  refreshKlein();
+}
+function refreshKlein() {
+  const b = $('btnKlein');
+  b.setAttribute('aria-pressed', String(kleinAll.on));
+  b.textContent = kleinAll.on ? 'Klein bottles: on' : 'Klein bottles: off';
+}
+function kleinTick() {
+  const now = performance.now(), dt = Math.min(0.25, (now - kleinAll.t) / 1000);
+  kleinAll.t = now;
+  kleinAll.level = clamp(kleinAll.level + (kleinAll.on ? dt : -dt) / KLEIN_MORPH_S, 0, 1);
+}
+// After the glide: split each plane between its box and its Klein bottle. The two crossfade while klein is small
+// (the bottle is still nearly a flat screen then), and only a fully opaque one hides what is behind it.
+function syncKlein() {
+  for (const key of PLANE_KEYS) {
+    const p = planes[key], k = p.mat.uniforms.uKlein.value;
+    const x = clamp(k / 0.12, 0, 1), f = x * x * (3 - 2 * x);
+    const solid = p.mat.depthWrite;   // applyLook's verdict for this frame: opaque and not additive
+    p.mat.uniforms.uMul.value = 1 - f;
+    p.kmat.uniforms.uMul.value = f;
+    p.mat.visible = f < 0.999;
+    p.kmat.visible = f > 0.001;
+    p.mat.depthWrite = solid && f <= 0.001;
+    p.kmat.depthWrite = solid && f >= 0.999;
+    if (p.kmat.blending !== p.mat.blending) p.kmat.blending = p.mat.blending;
   }
 }
 
@@ -2138,6 +2284,7 @@ function refreshSceneLabel() {
 }
 
 function evaluate() {
+  kleinTick();
   for (const k in extra) delete extra[k];
   const fitDefault = Math.pow(Math.max(1, 1.3 / aspect), 0.55);
   extra.fit = fitDefault;
@@ -2180,6 +2327,7 @@ function evaluate() {
     if (mesh.visible && ((src >= 1 && src <= 8) || src === 13)) usedSources.add(src);   // only pictures someone can see get drawn
   });
   applyGlide();
+  syncKlein();
 }
 
 /* ------------------------------------------------------------------ video on the Stream plane */
@@ -2862,6 +3010,8 @@ if (coarse || (!CAN_FOLDERS && !('webkitdirectory' in document.createElement('in
 $('btnStart').addEventListener('click', unlockAudio);
 $('btnScene').addEventListener('click', nextScene);
 $('btnAuto').addEventListener('click', () => setAuto(!auto.on));
+$('btnKlein').addEventListener('click', () => setKlein(!kleinAll.on));
+refreshKlein();
 $('btnPresets').addEventListener('click', () => {
   if (!milkdrops.some((md) => md.ok)) { toast('MilkDrop isn’t running in this view, so there are no presets to change.'); return; }
   newPresets(1.5);
@@ -3027,6 +3177,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'n') newPresets(1.5);
   else if (k === 's') nextScene();
   else if (k === 'a') setAuto(!auto.on);
+  else if (k === 'l') setKlein(!kleinAll.on);
   else if (k === 'm' && ADD) { ADD.set('auto', !ADD.autoOn); toast(ADD.autoOn ? 'Auto dimensions: on' : 'Auto dimensions: off'); }
   else if (k === 'k') skipTrack();
   else if (k === 'b') { bg.skip = true; bg.idleUntil = 0; bgTick(); }
@@ -3138,7 +3289,7 @@ if (prefs.bare ?? FROM_PANEL) setBare(true, true);   // controls stay hidden in 
    can be edited from the panel, even one sitting fullscreen in its own Space. */
 const SID = Math.random().toString(36).slice(2, 10);
 let remote = null;
-if (WID !== '1') $('verTag').textContent = `v0.10 · window ${WID}`;
+if (WID !== '1') $('verTag').textContent = `v0.11 · window ${WID}`;
 function remoteStatus() {
   const t = engine.lastStarted && engine.lastStarted.lane.cur === engine.lastStarted ? engine.lastStarted : null;
   const clip = bg.fading && bg.b ? bg.b : bg.a;
@@ -3154,6 +3305,7 @@ function remoteStatus() {
     video: video.active ? (video.stream ? 'camera' : 'file') : 'fractal',
     dim: ADD ? ADD.status() : null,
     auto: auto.on, autoIn: auto.on && auto.due ? Math.max(0, Math.round((auto.due - performance.now()) / 1000)) : null,
+    klein: kleinAll.on,
   };
 }
 function remoteSend(msg) { try { if (remote) remote.postMessage(msg); } catch (e) { /* channel closed */ } }
@@ -3175,6 +3327,7 @@ const REMOTE = {
   scene: (name) => { const k = SCENES.findIndex((x) => x.name === name); if (k >= 0) { state.sceneIndex = k - 1; nextScene(); } },
   nextScene: () => nextScene(),
   auto: (on) => setAuto(on),
+  klein: (on) => setKlein(on),
   presets: () => newPresets(1.5),
   audioMode: (m) => setMode(m, false),
   volume: (v) => setRange('vol', v),
