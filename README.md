@@ -17,12 +17,13 @@ By xik6 (William Victor Newbold).
 - **Auto dimensions (v0.8).** Every operator in Dimensions changes by itself, each on its own timer: the time compass glides between its four directions, each plane mixes in new pictures from its menu, and the fractal, flow field and oscilloscope pick new settings.
 - **Complex warp (v0.9).** Any live picture, the Stream by default, bent through a complex map: z², exp z, 1/z, sin z, or log z, which rolls it into an endless spiral tunnel. The time compass spins it, breathes it and flies down the tunnel.
 - **Klein bottles (v0.11).** Any solid can become a Klein bottle with its MilkDrop picture, or the Stream, wrapped seamlessly round it. The screen rolls into a tube, rings round and passes through itself. One switch turns every solid into a bottle, and the new **klein** scene shows them off.
+- **Hyper forms (v0.13).** Four new forms join the morph: a supersphere, a Riemann sphere with a Möbius flow, the hypersphere's Clifford torus turning in 4D, and a twistor (Hopf) torus. Eigenvalues drive them: the Möbius map's set how its picture streams and twists, and the 4D rotation's are its two spins. The new **hyper** scene shows them.
 - **Morphing solids (v0.12).** The solids bend from one form to another: cube, sphere, torus, tetrahedron and Klein bottle. Each one starts as a cube, goes through the forms in that order, then changes at random on its own timer. The **Solids** switch picks boxes, Klein bottles or morphing for every solid, and the new **morph** scene shows it off.
 - **Covered windows keep running (v0.10).** Chrome stops drawing a window that other windows cover, so OBS window capture froze any Nested Dimensions window that wasn't in front. The Mac launcher now switches that off more thoroughly, and a window that did pause says so, in the window and in the control panel.
 - **Mac launcher (v0.3).** Double-click to open it in its own browser, with sound that starts by itself and windows that reopen if they close.
 - **Equations.** The camera and each plane run a small MilkDrop-flavoured program every frame that sets position, rotation, scale, opacity and glow from time, audio, tracks and MIDI. Edit them live in the page.
 - **Trails.** MilkDrop-style feedback behind everything: each frame zooms, turns and fades the last one.
-- **Nine scenes:** orbit, stack, tunnel, lissajous, klein, morph, and three for the add-ins, dimensions, oscilloscope and warp.
+- **Ten scenes:** orbit, stack, tunnel, lissajous, klein, morph, hyper, and three for the add-ins, dimensions, oscilloscope and warp.
 - **Video and MIDI:** video files anywhere; live video (OBS Virtual Camera, a webcam) and Web MIDI where the browser allows them.
 - **Scene files.** A scene is plain JSON, so it can be saved, shared, generated and sequenced.
 
@@ -79,12 +80,29 @@ Each solid can bend from one form to another, point by point, with its picture o
 3. torus: the sphere's poles push in and meet, opening the hole
 4. tetrahedron, a solid of four triangles
 5. Klein bottle
+6. supersphere
+7. Riemann sphere
+8. hypersphere, seen through its Clifford torus
+9. twistor torus
 
-When a solid starts morphing it is a cube. It goes through the forms in that order, holding each for 8 to 22 seconds, and bends from one to the next over four seconds. After the Klein bottle it picks its next form at random, so it can go straight from a torus to a tetrahedron or from a Klein bottle back to a cube. Each solid keeps its own timer, so they rarely change together.
+The last four come from v0.13 and are described below. When a solid starts morphing it is a cube. It goes through the forms in that order, holding each for 8 to 22 seconds, and bends from one to the next over four seconds. After the twistor torus it picks its next form at random, so it can go straight from a torus to a tetrahedron or from a Klein bottle back to a cube. Each solid keeps its own timer, so they rarely change together.
 
 - **Solids switch:** the **Solids** button and the **L** key step through boxes, Klein bottles and morphing. The control panel has the same three choices on each window's card. Morphing reaches every solid except the nested screen.
 - **The morph scene:** three morphing solids orbit the nested screen while the camera circles them.
 - **In your own equations:** `morph = 1;` makes a plane morph by itself whatever the switch says. To steer it by hand, set `form`: 1 cube, 2 sphere, 3 torus, 4 tetrahedron, 5 Klein bottle, with values in between bending from one to the next. For example, `form = 1 + 4*(0.5 + 0.5*sin(time*0.05));` sweeps through all five. 0 leaves it off.
+
+### Hyper forms (v0.13)
+
+- **6 supersphere:** the surface |x|ⁿ + |y|ⁿ + |z|ⁿ = 1. Set `super` to n: 0.5 is a four-armed star, 1 an octahedron, 2 a sphere, and 6 or more nearly a cube. Left alone, n breathes between star and cube, and the bass pulls it toward the star.
+- **7 Riemann sphere:** the sphere as the complex plane plus one point at infinity. The picture lies on it in rings and spokes, and a Möbius map moves it: the picture streams out of the map's zero, into its pole, and twists round them. The zero and pole are the map's two fixed points.
+  - The map's two eigenvalues set the motion: `stretch` is the log of their ratio per second (how fast the picture streams) and `twist` is its angle per second (how fast it turns). Twist alone makes an elliptic map that only turns, stretch alone a hyperbolic one that only streams, and both a loxodromic one that spirals.
+  - `zlon` and `zlat` place the zero and `plon` and `plat` the pole, as longitude and latitude in radians. Left alone, the two wander over the sphere, the bass speeds the stream and the mids the twist.
+- **8 hypersphere:** the 3-sphere, the sphere in four dimensions. You see its Clifford torus, the surface that cuts it into two equal halves, brought into 3D by a perspective projection from four dimensions.
+  - It rotates in two separate planes of 4D at once, and that rotation's eigenvalues are its two angles: `spin1` (the x–w plane) and `spin2` (the y–z plane), per second. The spin through w turns the torus inside out. When the two spins are equal, every point travels on a circle of a Hopf fibration.
+- **9 twistor torus:** the Hopf map sends each circle of the hypersphere to one point of the Riemann sphere. Draw a wavy ring on the Riemann sphere, and the circles over it make this lumpy torus, a Hopf torus. Its twisted circles are the same picture as the Hopf fibration in Penrose's twistor geometry.
+  - `wave` is the ring's height and `lobes` its number of bumps (a whole number). It turns in 4D with the same spins as the hypersphere.
+
+All of these move on the equations' own clock, so the speed slider slows them and 0 stops them. The **hyper** scene sends its three solids back and forth through forms 6 to 9.
 
 The width and height come from the source's proportions, so a 4:3 video makes a 4:3 solid. The solids are shaded by how they face the camera, so they read as volumes. The scenes use them: in **orbit** three solids breathe between screen, cube and sphere around the nested screen, in **tunnel** they tumble towards you, and in **lissajous** their surfaces rise with the mids. **stack** keeps flat layers.
 
@@ -302,7 +320,12 @@ sx = 1.9 + bass*0.2; sy = sx;
 | `depth`, `round` | solid form: `depth` 0 flat, ~0.9 a cube; `round` 0 box, 1 sphere |
 | `relief` | the picture's brightness pushes the surface out (negative carves in) |
 | `klein` | 0 the solid as set above, 1 a Klein bottle |
-| `form` | 1 cube, 2 sphere, 3 torus, 4 tetrahedron, 5 Klein bottle; in between bends from one to the next; 0 off |
+| `form` | 1 cube, 2 sphere, 3 torus, 4 tetrahedron, 5 Klein bottle, 6 supersphere, 7 Riemann sphere, 8 hypersphere, 9 twistor torus; in between bends from one to the next; 0 off |
+| `super` | supersphere exponent (0.5 star, 1 octahedron, 2 sphere, 6 near a cube) |
+| `stretch`, `twist` | Riemann sphere: the Möbius map's eigenvalues, per second (stream from zero to pole, turn round them) |
+| `zlon`, `zlat`, `plon`, `plat` | Riemann sphere: where the map's zero and pole sit, in radians |
+| `spin1`, `spin2` | hypersphere and twistor torus: the 4D rotation's two angles, per second |
+| `wave`, `lobes` | twistor torus: its ring's height and number of bumps |
 | `morph` | 1 to morph between the forms by itself |
 | `a` | opacity, 0–1 |
 | `add` | 1 for additive glow, 0 for normal blending |

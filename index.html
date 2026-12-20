@@ -178,7 +178,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
 
 <header class="mast" id="mast">
   <div class="plate ident">
-    <div class="wordmark">nested dimensions<small id="verTag">v0.12</small></div>
+    <div class="wordmark">nested dimensions<small id="verTag">v0.13</small></div>
     <div class="readout"><b id="sceneLabel">orbit</b> · <span id="fpsLabel">-- fps</span> · <span id="audioLabel">no audio</span></div>
     <div class="now" id="nowLine" hidden><b>♪</b><span id="nowTitle"></span></div>
     <div class="presets">
@@ -219,7 +219,8 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
         <dt>i, n, aspect</dt><dd>plane number (0 MilkDrop A, 1 Stream, 2 MilkDrop B, 3 Nested), plane count, screen width ÷ height</dd>
         <dt>q1 – q8</dt><dd>set in the Camera block, readable in every plane</dd>
         <dt>plane outputs</dt><dd>x y z position · rx ry rz rotation in radians · sx sy scale (sz follows them unless set) · a opacity · add 1 for additive glow · bright gain</dd>
-        <dt>solid outputs</dt><dd>depth: 0 a flat screen, 0.9 about a cube · round: 0 a box, 1 a sphere · relief: the picture’s brightness pushes the surface out (0.1 gentle, 0.5 strong, negative carves in) · klein: 0 the solid above, 1 a Klein bottle (the screen rolls into a tube, rings round and passes through itself) · form: 1 cube, 2 sphere, 3 torus, 4 tetrahedron, 5 Klein bottle, in between bends from one to the next (0 off) · morph = 1 makes the solid morph between them by itself</dd>
+        <dt>solid outputs</dt><dd>depth: 0 a flat screen, 0.9 about a cube · round: 0 a box, 1 a sphere · relief: the picture’s brightness pushes the surface out (0.1 gentle, 0.5 strong, negative carves in) · klein: 0 the solid above, 1 a Klein bottle (the screen rolls into a tube, rings round and passes through itself) · form: 1 cube, 2 sphere, 3 torus, 4 tetrahedron, 5 Klein bottle, 6 supersphere, 7 Riemann sphere, 8 hypersphere, 9 twistor torus, in between bends from one to the next (0 off) · morph = 1 makes the solid morph between them by itself</dd>
+        <dt>super · stretch, twist · zlon, zlat, plon, plat · spin1, spin2 · wave, lobes</dt><dd>shape controls; each moves with the music unless you set it · super: the supersphere’s exponent (0.5 star, 1 octahedron, 2 sphere, 6 near a cube) · Riemann sphere: the Möbius map’s zero (zlon, zlat) and pole (plon, plat) in radians; its eigenvalues set the flow, stretch from the zero to the pole and twist round them, per second · hypersphere and twistor torus: spin1, spin2 the 4D rotation’s two angles per second (equal: a Hopf rotation); wave, lobes the twistor ring’s height and number of bumps</dd>
         <dt>camera outputs</dt><dd>cx cy cz position · tx ty tz target · fov in degrees · roll · fit distance multiplier · zoom, rot, decay for trails (decay 0 turns them off)</dd>
         <dt>background outputs</dt><dd>set in the Camera block: bg brightness (1 = the level slider, 0 hides it) · bgzoom · bgrot in radians · bgx bgy pan</dd>
         <dt>complex time</dt><dd>tim is the imaginary part of the clock (time is the real part) · theta, set in the Camera block, turns the clock: 0 forward, pi backward, pi/2 imaginary</dd>
@@ -303,7 +304,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
     <button class="key primary" id="btnStart" type="button" hidden>Start audio</button>
     <button class="key" id="btnScene" type="button">Scene: orbit</button>
     <button class="key" id="btnAuto" type="button" aria-pressed="true" title="Change scene by itself every minute or so (A)">Auto scenes</button>
-    <button class="key" id="btnSolids" type="button" aria-pressed="false" title="Boxes, Klein bottles, or morphing between cube, sphere, torus, tetrahedron and Klein bottle (L)">Solids: boxes</button>
+    <button class="key" id="btnSolids" type="button" aria-pressed="false" title="Boxes, Klein bottles, or morphing between nine forms, from the cube to the twistor torus (L)">Solids: boxes</button>
     <button class="key" id="btnPresets" type="button">New MilkDrop</button>
     <button class="key" id="btnSources" type="button" aria-pressed="false">Sources</button>
     <button class="key" id="btnSkip" type="button" hidden>Skip track</button>
@@ -893,6 +894,43 @@ const SCENES = [
       'rz = -time*0.02;',
       'sx = 3.2; sy = sx;',
       'a = 0.75;')),
+  },  {
+    name: 'hyper',
+    camera: lines(
+      '// Hyper (v0.13): the supersphere, the Riemann sphere, the hypersphere and the twistor torus.',
+      'cx = sin(time*0.035)*7.4;',
+      'cz = cos(time*0.035)*7.4;',
+      'cy = 1 + sin(time*0.027)*1.2;',
+      'fov = 55;',
+      'zoom = 1.008; rot = 0.001; decay = 0.86;',
+      'bgzoom = 1.06 + bass_att*0.02; bgx = -cx*0.012;',
+      'q1 = time*0.09;'),
+    planes: trio(lines(
+      '// Each solid drifts through forms 6 to 9 and back, bending from one to the next:',
+      '// 6 supersphere, 7 Riemann sphere, 8 hypersphere (its Clifford torus), 9 twistor torus.',
+      'form = 7.5 + 1.5*sin(time*0.035 + i*2.1);',
+      '// Riemann sphere: the picture streams from the Möbius zero into the pole and twists round them.',
+      '// stretch and twist are the eigenvalues of the map (log of their ratio, and its angle), per second.',
+      'stretch = 0.3 + 0.8*bass_att;',
+      'twist = 0.5 + 0.5*sin(time*0.07 + i);',
+      '// hypersphere: the 4D rotation; equal spins make it a Hopf rotation',
+      'spin1 = 0.25 + 0.6*bass_att;',
+      'spin2 = 0.25 + 0.25*sin(time*0.05 + i);',
+      'ph = q1 + i*tau/3;',
+      'x = cos(ph)*3;',
+      'z = sin(ph)*3;',
+      'y = sin(time*0.25 + i*1.7)*0.35;',
+      'ry = time*0.12 + i*2.1;',
+      'rx = sin(time*0.1 + i)*0.4;',
+      'sx = 1.45 + bass*0.1; sy = sx;',
+      'relief = 0.04 + 0.1*bass_att;',
+      'bright = 1 + onset*0.4;'), lines(
+      '// the whole scene, nested behind the solids',
+      'z = -3.6;',
+      'ry = sin(time*0.07)*0.4;',
+      'rz = time*0.02;',
+      'sx = 3.2; sy = sx;',
+      'a = 0.75;')),
   },
 ];
 
@@ -1035,6 +1073,12 @@ uniform float uFormA;   // morphing forms (v0.12): 1 cube, 2 sphere, 3 torus, 4 
 uniform float uFormB;
 uniform float uFormX;   // 0 all A, 1 all B
 uniform float uFormOn;  // 0 the Klein path above, 1 the forms
+// v0.13: 6 supersphere, 7 Riemann sphere, 8 hypersphere, 9 twistor torus
+uniform float uSuper;      // supersphere exponent: 0.5 star, 1 octahedron, 2 sphere, high cube
+uniform vec4 uMob;         // Riemann sphere: the Möbius map's zero (xy) and pole (zw), as complex numbers
+uniform vec2 uMobPhase;    // how far the flow has gone: stretch (log of the eigenvalue ratio) and twist (its angle)
+uniform vec2 uRot;         // 4D rotation angles in the x-w and y-z planes: the rotation's eigenvalues are e^(±i·angle)
+uniform vec2 uHopf;        // twistor torus: wave height and number of lobes of its ring on the Riemann sphere
 varying vec2 vUv;
 varying float vShade;
 const float TAU = 6.2831853;
@@ -1065,6 +1109,38 @@ vec3 tetra(vec3 d) {
             max(dot(d, -vec3(-0.5 * S, -1.0 / 3.0, 0.8660254 * S)), dot(d, -vec3(-0.5 * S, -1.0 / 3.0, -0.8660254 * S)))));
   return d * (0.95 * kL / 3.0) / max(m, 1e-4);
 }
+vec3 superSphere(vec3 d) {
+  float n = max(uSuper, 0.2);
+  vec3 a = max(abs(d), vec3(1e-5));
+  return d / pow(pow(a.x, n) + pow(a.y, n) + pow(a.z, n), 1.0 / n) * 0.58 * kL;
+}
+vec2 cdiv(vec2 a, vec2 b) { return vec2(a.x * b.x + a.y * b.y, a.y * b.x - a.x * b.y) / max(dot(b, b), 1e-12); }
+float tri2(float x) { return 1.0 - abs(1.0 - 2.0 * fract(x)); }
+// The Riemann sphere's picture: the sphere goes flat onto the complex plane (stereographic projection), the
+// Möbius map w = (z - zero) / (z - pole) sends its two fixed points to 0 and infinity, and there the flow is
+// w -> k·w, k = e^(stretch + i·twist), the ratio of the map's eigenvalues. In log-polar coordinates that is a
+// plain slide, so the picture is tiled in rings and spokes that stream out of the zero and into the pole.
+vec2 mobiusUv(vec2 st) {
+  vec3 d = sphereDir(st);
+  vec2 z = vec2(d.x, d.z) / max(1.0 - d.y, 1e-4);
+  vec2 w = cdiv(z - uMob.xy, z - uMob.zw);
+  float L = clamp(0.5 * log(clamp(dot(w, w), 1e-12, 1e12)), -7.0, 7.0);
+  float A = atan(w.y, w.x);
+  return vec2(tri2((L - uMobPhase.x) * 0.3), tri2((A - uMobPhase.y) / TAU * 2.0));
+}
+// The hypersphere S3 in 4D. Each point of the Riemann sphere stands for one circle of it (the Hopf map); the
+// circles over a ring on the sphere make a torus. Over the equator it is the Clifford torus, which cuts S3 into
+// two equal halves; over a wavy ring it is a twistor (Hopf) torus with lobes. The 4D rotation turns it inside
+// out, and a perspective projection from w = 1.6 brings it into 3D.
+vec3 hopf(vec2 st, float wave) {
+  float ph = TAU * st.x, ps = TAU * st.y;
+  float eta = 1.5707963 + wave * sin(uHopf.y * ph);
+  float c = cos(eta * 0.5), s = sin(eta * 0.5);
+  vec4 q = vec4(c * cos(ps + ph), c * sin(ps + ph), s * cos(ps), s * sin(ps));
+  float ca = cos(uRot.x), sa = sin(uRot.x), cb = cos(uRot.y), sb = sin(uRot.y);
+  q = vec4(q.x * ca - q.w * sa, q.y * cb - q.z * sb, q.y * sb + q.z * cb, q.x * sa + q.w * ca);
+  return q.xyz * (1.6 / (1.6 - q.w)) * 0.55 * kL;
+}
 vec3 form(float f, vec2 st) {
   if (f < 1.5) { vec3 d = sphereDir(st); return d / max(abs(d.x), max(abs(d.y), abs(d.z))) * 0.5 * kL; }
   if (f < 2.5) return sphereDir(st) * 0.58 * kL;
@@ -1073,8 +1149,13 @@ vec3 form(float f, vec2 st) {
     return vec3((R + r * cos(al)) * cos(th), r * sin(al), (R + r * cos(al)) * sin(th));
   }
   if (f < 4.5) return tetra(sphereDir(st));
-  return bottle(st.x * PI, st.y * TAU) * kS;
+  if (f < 5.5) return bottle(st.x * PI, st.y * TAU) * kS;
+  if (f < 6.5) return superSphere(sphereDir(st));
+  if (f < 7.5) return sphereDir(st) * 0.58 * kL;
+  if (f < 8.5) return hopf(st, 0.0);
+  return hopf(st, uHopf.x);
 }
+vec2 formUv(float f, vec2 st, vec2 seam) { return (f > 6.5 && f < 7.5) ? mobiusUv(st) : seam; }
 vec3 shape(vec2 st) {
   vec3 forms = vec3(0.0);
   if (uFormOn > 0.0) forms = mix(form(uFormA, st), form(uFormB, st), kX);
@@ -1101,7 +1182,8 @@ void main() {
   vec2 st = uv;
   // mirrored twice each way: seamless where the tube closes, where the ring closes and where the bottle joins
   vec2 seam = vec2(tri(st.x), tri(st.y + 0.25));
-  vUv = mix(mix(st, seam, kA), seam, uFormOn);
+  vec2 fuv = uFormOn > 0.0 ? mix(formUv(uFormA, st, seam), formUv(uFormB, st, seam), kX) : seam;
+  vUv = mix(mix(st, seam, kA), fuv, uFormOn);
   vec3 pos = shape(st);
   vec3 n = cross(shape(st + vec2(0.0015, 0.0)) - pos, shape(st + vec2(0.0, 0.0015)) - pos);
   float nl = length(n);
@@ -1247,6 +1329,8 @@ for (const key of PLANE_KEYS) {
       uRelief: { value: 0 }, uAlpha: { value: 1 }, uBright: { value: 1 }, uFrame: { value: key === 'nest' ? 1 : 0 },
       uKlein: { value: 0 }, uMul: { value: 1 },
       uFormA: { value: 1 }, uFormB: { value: 1 }, uFormX: { value: 0 }, uFormOn: { value: 0 },
+      uSuper: { value: 2 }, uMob: { value: new THREE.Vector4(0, 0, 1e3, 0) }, uMobPhase: { value: new THREE.Vector2() },
+      uRot: { value: new THREE.Vector2() }, uHopf: { value: new THREE.Vector2(0.45, 3) },
     },
     vertexShader: SCREEN_VS, fragmentShader: SCREEN_FS, transparent: true, depthWrite: false, side: THREE.FrontSide,
   });
@@ -1260,6 +1344,7 @@ for (const key of PLANE_KEYS) {
     uniforms: {
       map: u.map, uSize: u.uSize, uRelief: u.uRelief, uAlpha: u.uAlpha, uBright: u.uBright, uFrame: u.uFrame, uKlein: u.uKlein, uMul: { value: 0 },
       uFormA: u.uFormA, uFormB: u.uFormB, uFormX: u.uFormX, uFormOn: u.uFormOn,
+      uSuper: u.uSuper, uMob: u.uMob, uMobPhase: u.uMobPhase, uRot: u.uRot, uHopf: u.uHopf,
     },
     vertexShader: KLEIN_VS, fragmentShader: SCREEN_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
@@ -1267,7 +1352,7 @@ for (const key of PLANE_KEYS) {
   const kmesh = new THREE.Mesh(KLEIN_GEO, kmat);
   kmesh.frustumCulled = false;
   mesh.add(kmesh);
-  planes[key] = { key, mesh, mat, kmesh, kmat, srcAspect: 16 / 9, own: { tex: BLACK_TEX, aspect: 16 / 9 }, src: 0, mo: 0, fa: 0, fb: 0, fx: 0, fdue: 0, fpass: 0 };
+  planes[key] = { key, mesh, mat, kmesh, kmat, srcAspect: 16 / 9, own: { tex: BLACK_TEX, aspect: 16 / 9 }, src: 0, mo: 0, fa: 0, fb: 0, fx: 0, fdue: 0, fpass: 0, mph: [0, 0], rot4: [0, 0] };
 }
 // Point a screen at its own picture. The solid's proportions follow the picture's, kept between portrait and wide.
 // When a plane shows another source (src), its own picture is kept for when it comes back.
@@ -2221,6 +2306,31 @@ function fillInputs(t, dt, fps, frameCount) {
   inputs.tim = imTime;
   if (ADD) ADD.fillInputs(inputs);
 }
+/* v0.13 shape controls. Every one can be set in a plane's equations; left alone, each moves by itself with
+   the music, and each solid is offset so no two match. They advance with the equations' own clock (dt), so
+   the speed slider slows them and 0 stops them. */
+function stereo(lon, lat) {      // a point of the sphere, by longitude and latitude, on the complex plane
+  const la = clamp(lat, -1.45, 1.45), y = Math.sin(la), r = Math.cos(la) / (1 - y);
+  return [Math.cos(lon) * r, Math.sin(lon) * r];
+}
+function shapeControls(p, v, u) {
+  const t = num(v.time, 0), dt = clamp(num(v.dt, 0), -0.25, 0.25), off = PLANE_KEYS.indexOf(p.key) * 1.7;
+  const ba = num(v.bass_att, 0), ma = num(v.mid_att, 0), ta = num(v.treb_att, 0);
+  // supersphere: |x|^n + |y|^n + |z|^n = 1
+  u.uSuper.value = clamp(num(v.super, Math.pow(2, 1.5 * Math.sin(t * 0.13 + off)) / (1 + 0.3 * ba)), 0.2, 12);
+  // Riemann sphere: the Möbius map's zero and pole wander over the sphere; its eigenvalues set the flow
+  const zlon = num(v.zlon, t * 0.07 + off), zlat = num(v.zlat, 0.6 * Math.sin(t * 0.05 + off));
+  const z0 = stereo(zlon, zlat), z1 = stereo(num(v.plon, zlon + 2.5), num(v.plat, -0.7 * zlat));
+  u.uMob.value.set(z0[0], z0[1], z1[0], z1[1]);
+  p.mph[0] = (p.mph[0] + dt * num(v.stretch, 0.35 + 0.6 * ba)) % (10 / 3);
+  p.mph[1] = (p.mph[1] + dt * num(v.twist, 0.6 + 0.4 * ma)) % Math.PI;
+  u.uMobPhase.value.set(p.mph[0], p.mph[1]);
+  // hypersphere and twistor torus: two spins of the 4D rotation, and the twistor ring's wave
+  p.rot4[0] = (p.rot4[0] + dt * num(v.spin1, 0.3 + 0.5 * ba)) % (2 * Math.PI);
+  p.rot4[1] = (p.rot4[1] + dt * num(v.spin2, 0.17 + 0.3 * ta)) % (2 * Math.PI);
+  u.uRot.value.set(p.rot4[0], p.rot4[1]);
+  u.uHopf.value.set(clamp(num(v.wave, 0.45 + 0.25 * ma), 0, 1.2), clamp(Math.round(num(v.lobes, 3)), 0, 12));
+}
 function applyLook(plane, v, shown = 1) {
   const m = plane.mat, u = m.uniforms;
   const a = clamp(num(v.a, 1), 0, 1) * shown, additive = num(v.add, 0) > 0.5;
@@ -2244,6 +2354,7 @@ function applyLook(plane, v, shown = 1) {
   } else {
     u.uFormA.value = plane.fa || 1; u.uFormB.value = plane.fb || 1; u.uFormX.value = plane.fx; u.uFormOn.value = plane.mo;
   }
+  shapeControls(plane, v, u);
   u.uSize.value.set(0.9 * plane.srcAspect, 0.9);
   plane.mesh.visible = a > 0.002;
 }
@@ -2301,11 +2412,12 @@ function applyGlide() {
 
 /* Solids switch (v0.11, v0.12): boxes as the scene sets them, Klein bottles, or morphing. It applies to every solid
    but the nested screen. Klein bottles morph in or out over a few seconds.
-   Morphing: each solid starts as a cube, bends through the sphere, the torus and the tetrahedron into the Klein
-   bottle, then keeps changing to a form picked at random, each solid on its own timer. */
+   Morphing: each solid starts as a cube and bends through the forms in order (sphere, torus, tetrahedron, Klein
+   bottle, and from v0.13 supersphere, Riemann sphere, hypersphere, twistor torus), then keeps changing to a form
+   picked at random, each solid on its own timer. */
 const SOLID_MODES = ['box', 'klein', 'morph'];
 const SOLID_LABELS = { box: 'Solids: boxes', klein: 'Solids: Klein bottles', morph: 'Solids: morphing' };
-const KLEIN_MORPH_S = 5, FORMS = 5, FORM_MORPH_S = 4, FORM_HOLD_S = [8, 22], FORM_IN_S = 2;
+const KLEIN_MORPH_S = 5, FORMS = 9, FORM_MORPH_S = 4, FORM_HOLD_S = [8, 22], FORM_IN_S = 2;
 const solids = {
   mode: SOLID_MODES.includes(prefs.solids) ? prefs.solids : (prefs.klein === true ? 'klein' : 'box'),
   klein: 0, t: performance.now(), dt: 0,
@@ -3408,7 +3520,7 @@ if (prefs.bare ?? FROM_PANEL) setBare(true, true);   // controls stay hidden in 
    can be edited from the panel, even one sitting fullscreen in its own Space. */
 const SID = Math.random().toString(36).slice(2, 10);
 let remote = null;
-if (WID !== '1') $('verTag').textContent = `v0.12 · window ${WID}`;
+if (WID !== '1') $('verTag').textContent = `v0.13 · window ${WID}`;
 function remoteStatus() {
   const t = engine.lastStarted && engine.lastStarted.lane.cur === engine.lastStarted ? engine.lastStarted : null;
   const clip = bg.fading && bg.b ? bg.b : bg.a;
