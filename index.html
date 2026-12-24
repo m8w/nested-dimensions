@@ -178,7 +178,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
 
 <header class="mast" id="mast">
   <div class="plate ident">
-    <div class="wordmark">nested dimensions<small id="verTag">v0.13</small></div>
+    <div class="wordmark">nested dimensions<small id="verTag">v0.14</small></div>
     <div class="readout"><b id="sceneLabel">orbit</b> · <span id="fpsLabel">-- fps</span> · <span id="audioLabel">no audio</span></div>
     <div class="now" id="nowLine" hidden><b>♪</b><span id="nowTitle"></span></div>
     <div class="presets">
@@ -282,7 +282,9 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
       <div class="status" id="bgStatus" role="status"></div>
       <div class="rows">
         <label class="row" for="bgLevel"><span>level</span><input type="range" id="bgLevel" min="0" max="1" step="0.01" value="0.8"><output id="bgLevelOut" for="bgLevel">80%</output></label>
+        <label class="row" for="bgSound"><span>sound</span><input type="range" id="bgSound" min="0" max="1" step="0.01" value="0"><output id="bgSoundOut" for="bgSound">0%</output></label>
       </div>
+      <div class="actions"><button class="key" id="bgReact" type="button" aria-pressed="true" title="Let the videos’ sound move the visuals and the level meters, along with the radio">Visuals hear it: on</button></div>
       <div class="np" id="bgNow" hidden><div><span class="n">▸</span><a class="t" target="_blank" rel="noopener"></a><span class="tm"></span></div></div>
       <div class="actions"><button class="key" id="bgNext" type="button">Next clip</button><button class="key" id="bgAdd" type="button">Add videos</button><button class="key" id="bgFolder" type="button" hidden>Video folder</button><button class="key primary" id="bgReconnect" type="button" hidden>Reconnect folders</button><button class="key" id="bgForget" type="button" hidden>Forget folders</button></div>
       <div class="status" id="bgFolders"></div>
@@ -1497,6 +1499,12 @@ try {
   audio.play.connect(comp);
   comp.connect(audio.out);
   audio.out.connect(ctx.destination);
+  // v0.14: the background videos' sound has its own bus. It goes out through the same compressor and window
+  // volume as the radio, and (when "visuals hear it" is on) into the analysis the visuals react to.
+  audio.comp = comp;
+  audio.vid = ctx.createGain();
+  audio.vid.gain.value = 0;
+  audio.vid.connect(comp);
 } catch (e) { audio.ctx = null; }
 
 function bandLevel(lo, hi) {
@@ -1512,8 +1520,10 @@ function audioActive() {
   if (engine.mode === 'live') return !!engine.live.node;
   return engine.lanes.some((l) => l.cur && l.cur.begun);
 }
+// v0.14: a background video the visuals can hear counts as sound too, with the radio or without it
+const videoHeard = () => !!audio.vid && bg.react && bg.sound > 0.001 && [bg.a, bg.b].some((c) => c && c.node && !c.el.muted && !c.el.paused);
 function updateAudio(dt) {
-  if (!audioActive() || engine.paused || engine.blocked) {
+  if (!((audioActive() && !engine.paused && !engine.blocked) || videoHeard())) {
     for (const [b] of BANDS) { audio.bands[b] = 0; audio.att[b] *= Math.exp(-dt * 3); }
     audio.fresh = true;
     return;
@@ -1856,6 +1866,8 @@ function setBlocked(on, by) {
 }
 // Browsers keep audio silent until the first click or key press. Any press on the page counts.
 function unlockAudio() {
+  if (bg.soundBlocked) { bg.soundBlocked = false; if (bg.note === BG_SOUND_NOTE) setBgNote(''); }
+  if (audio.ctx && engine.mode === 'off' && bg.sound > 0 && audio.ctx.state !== 'running') audio.ctx.resume().catch(() => {});
   if (!audio.ctx || engine.mode === 'off') return;
   const wasBlocked = engine.blocked;
   if (wasBlocked) setBlocked(false);
@@ -2602,6 +2614,7 @@ const BG_FADE = 3;
 const bg = {
   mode: 'off', gen: 0, a: null, b: null, fading: false, mix: 0, vis: 0, skip: false, preparing: false, idleUntil: 0,
   level: clamp(num(prefs.bgLevel, 0.8), 0, 1), files: [], bag: [], ids: null, fetching: null,
+  sound: clamp(num(prefs.bgSound, 0), 0, 1), react: prefs.bgReact !== false, soundBlocked: false, resumeAt: 0,
   recent: loadList('nd.bgrecent.v1'), bad: new Set(), note: '', maxClip: 0,
 };
 async function bgCatalog() {
@@ -2697,6 +2710,7 @@ function makeClip(info) {
 function disposeClip(c) {
   if (!c || c.disposed) return;
   c.disposed = true;
+  try { if (c.gain) c.gain.disconnect(); if (c.node) c.node.disconnect(); } catch (e) { /* already apart */ }
   try { c.el.pause(); c.el.removeAttribute('src'); c.el.load(); } catch (e) { /* gone */ }
   if (c.tex) c.tex.dispose();
 }
@@ -2750,7 +2764,10 @@ function bgTick() {
   if (t !== a.lastT) { a.played += Math.min(1, (now - a.lastTick) / 1000); a.lastT = t; a.lastMove = now; }
   else if (!a.el.paused && now - a.lastMove > 15000) a.failed = true;
   a.lastTick = now;
-  if (a.el.paused && !a.failed) a.el.play().catch(() => {});
+  if (a.el.paused && !a.failed) {
+    if (!a.el.muted && a.unmutedAt && now - a.unmutedAt < 4000) bgSoundRefused(a);
+    a.el.play().catch(() => { if (!a.el.muted) bgSoundRefused(a); });
+  }
   const left = a.seg - a.played;
   if (left < 25 || bg.skip || a.failed) bgPrepare();
   if (!bg.fading && clipStartable(bg.b) && (left <= 0 || bg.skip || a.failed)) { bg.skip = false; bgBegin(); }
@@ -2783,12 +2800,63 @@ function addBgFiles(list, restoring) {
   else { bg.idleUntil = 0; bgTick(); refreshBgUI(); }
   toast(`${bg.files.length} background video${bg.files.length === 1 ? '' : 's'}.`, 2200);
 }
+/* v0.14: the background videos' sound. Each clip's sound fades with its picture through the crossfade, at the
+   Background sound level, and then through the window volume like the radio. A video stays muted until the
+   sound engine runs: browsers refuse to start an unmuted video before the page has had a click (the launcher
+   lifts that rule). If one is refused anyway, it goes back to muted and plays on, and a click brings it back. */
+const BG_SOUND_NOTE = 'Click the page once to hear the videos.';
+const clipCanSound = (c) => !!(c.info.cors || /^blob:/.test(c.info.url || ''));
+function wireClipSound(c) {
+  try {
+    c.node = audio.ctx.createMediaElementSource(c.el);
+    c.gain = audio.ctx.createGain();
+    c.gain.gain.value = 0;
+    c.node.connect(c.gain);
+    c.gain.connect(audio.vid);
+  } catch (e) { c.noSound = true; }
+}
+function bgSoundRefused(c) {
+  c.el.muted = true;
+  c.unmutedAt = 0;
+  c.el.play().catch(() => {});
+  if (!bg.soundBlocked) { bg.soundBlocked = true; setBgNote(BG_SOUND_NOTE); }
+}
+function setBgReact(on) {
+  bg.react = !!on;
+  prefs.bgReact = bg.react;
+  savePrefs();
+  if (audio.vid) { try { audio.vid.disconnect(audio.react); } catch (e) { /* was not joined */ } if (bg.react) audio.vid.connect(audio.react); }
+  refreshBgSound();
+}
+function refreshBgSound() {
+  const b = $('bgReact');
+  b.setAttribute('aria-pressed', String(bg.react));
+  b.textContent = bg.react ? 'Visuals hear it: on' : 'Visuals hear it: off';
+}
+function bgSoundFrame() {
+  if (!audio.ctx || !audio.vid) return;
+  const now = performance.now(), on = bg.sound > 0.001 && (bg.mode === 'archive' || bg.mode === 'files');
+  const running = audio.ctx.state === 'running';
+  if (on && !running && engine.mode === 'off' && now - bg.resumeAt > 3000) { bg.resumeAt = now; audio.ctx.resume().catch(() => {}); }
+  audio.vid.gain.setTargetAtTime(bg.sound, audio.ctx.currentTime, 0.05);
+  for (const c of [bg.a, bg.b]) {
+    if (!c || !c.begun || c.disposed || c.noSound || !clipCanSound(c)) continue;
+    const share = c === bg.a ? (bg.fading ? 1 - bg.mix : 1) : (bg.fading ? bg.mix : 0);
+    if (on && running && !c.node) wireClipSound(c);
+    if (!c.node) continue;
+    c.gain.gain.setTargetAtTime(on ? share : 0, audio.ctx.currentTime, 0.08);
+    const hear = on && running && !bg.soundBlocked;
+    if (hear && c.el.muted) { c.el.muted = false; c.unmutedAt = now; }
+    else if (!hear && !c.el.muted) c.el.muted = true;
+  }
+}
 function bgFrame(dt) {
   // crossfade between clips, and fade video in over the shader once a clip is showing
   if (bg.fading) {
     bg.mix += dt / BG_FADE;
     if (bg.mix >= 1) { disposeClip(bg.a); bg.a = bg.b; bg.b = null; bg.mix = 0; bg.fading = false; refreshBgUI(); }
   }
+  bgSoundFrame();
   const a = bg.a, b = bg.fading ? bg.b : null;
   const showing = !!(a && a.tex && a.el.readyState >= 2);
   bg.vis += ((showing ? 1 : 0) - bg.vis) * Math.min(1, dt * 1.5);
@@ -2813,8 +2881,8 @@ function bgFrame(dt) {
   u.uBass.value = audio.bands.bass;
 }
 const BG_HINTS = {
-  archive: 'William Victor Newbold’s videos from archive.org fill the dark space behind the solids, muted, a 1–2½ minute stretch of each, crossfading nonstop. The shader fills in while a video loads.',
-  files: 'Your videos fill the dark space, muted, shuffled and crossfading. Videos added one by one are forgotten on reload; a folder chosen with Video folder is remembered and loads again every time.',
+  archive: 'William Victor Newbold’s videos from archive.org fill the dark space behind the solids, a 1–2½ minute stretch of each, crossfading nonstop. Their sound plays at the sound level below (0% is silent). The shader fills in while a video loads.',
+  files: 'Your videos fill the dark space, shuffled and crossfading, with their sound at the sound level below (0% is silent). Videos added one by one are forgotten on reload; a folder chosen with Video folder is remembered and loads again every time.',
   shader: 'A slow generated nebula fills the dark space and swells with the bass.',
   off: 'Black behind the solids.',
 };
@@ -3345,6 +3413,16 @@ $('bgLevel').addEventListener('input', () => {
   prefs.bgLevel = bg.level;
   savePrefs();
 });
+$('bgSound').value = String(bg.sound);
+$('bgSoundOut').textContent = `${Math.round(bg.sound * 100)}%`;
+$('bgSound').addEventListener('input', () => {
+  bg.sound = clamp(parseFloat($('bgSound').value) || 0, 0, 1);
+  $('bgSoundOut').textContent = `${Math.round(bg.sound * 100)}%`;
+  prefs.bgSound = bg.sound;
+  savePrefs();
+});
+$('bgReact').addEventListener('click', () => setBgReact(!bg.react));
+setBgReact(bg.react);
 $('bgNext').addEventListener('click', () => { bg.skip = true; bg.idleUntil = 0; bgTick(); });
 $('bgAdd').addEventListener('click', () => $('fileBg').click());
 $('bgFolder').addEventListener('click', () => chooseFolder('bg'));
@@ -3520,7 +3598,7 @@ if (prefs.bare ?? FROM_PANEL) setBare(true, true);   // controls stay hidden in 
    can be edited from the panel, even one sitting fullscreen in its own Space. */
 const SID = Math.random().toString(36).slice(2, 10);
 let remote = null;
-if (WID !== '1') $('verTag').textContent = `v0.13 · window ${WID}`;
+if (WID !== '1') $('verTag').textContent = `v0.14 · window ${WID}`;
 function remoteStatus() {
   const t = engine.lastStarted && engine.lastStarted.lane.cur === engine.lastStarted ? engine.lastStarted : null;
   const clip = bg.fading && bg.b ? bg.b : bg.a;
@@ -3532,7 +3610,9 @@ function remoteStatus() {
       mode: engine.mode, label: audioLabelText(), now: t ? t.info.title : '', link: t ? t.info.link : '',
       volume: engine.volume, lanes: engine.laneCount, fade: engine.fade, paused: engine.paused, blocked: engine.blocked, files: engine.files.length,
     },
-    bg: { mode: bg.mode, level: bg.level, now: clip ? clip.info.title : '', link: clip ? clip.info.link : '', files: bg.files.length },
+    bg: { mode: bg.mode, level: bg.level, now: clip ? clip.info.title : '', link: clip ? clip.info.link : '', files: bg.files.length,
+      sound: bg.sound, react: bg.react, soundBlocked: bg.soundBlocked, heard: !!(clip && clip.node && !clip.el.muted) },
+    levels: { bass: +audio.att.bass.toFixed(3), mid: +audio.att.mid.toFixed(3), treb: +audio.att.treb.toFixed(3) },
     video: video.active ? (video.stream ? 'camera' : 'file') : 'fractal',
     dim: ADD ? ADD.status() : null,
     auto: auto.on, autoIn: auto.on && auto.due ? Math.max(0, Math.round((auto.due - performance.now()) / 1000)) : null,
@@ -3572,6 +3652,8 @@ const REMOTE = {
   live: () => setMode('live', false, true),
   bgMode: (m) => setBgMode(m, false),
   bgLevel: (v) => setRange('bgLevel', v),
+  bgSound: (v) => setRange('bgSound', v),
+  bgReact: (on) => setBgReact(on),
   bgNext: () => { bg.skip = true; bg.idleUntil = 0; bgTick(); },
   addBgFiles: (files) => addBgFiles(files),
   camera: () => startCamera(false),
