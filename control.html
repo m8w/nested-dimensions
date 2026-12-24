@@ -255,6 +255,9 @@ textarea {
     c.bgSeg = seg(BG, (m) => send(sid, 'bgMode', m));
     c.bgNow = el('div', { className: 'now' });
     c.bgLevel = slider('level', 0, 1, 0.01, (v) => `${Math.round(v * 100)}%`, (v) => send(sid, 'bgLevel', v));
+    // v0.14: the background videos' sound, and whether the visuals react to it
+    c.bgSound = slider('sound', 0, 1, 0.01, (v) => `${Math.round(v * 100)}%`, (v) => send(sid, 'bgSound', v));
+    c.bgReact = btn('Visuals hear it', () => send(sid, 'bgReact', !w.s.bg.react));
 
     // Dimensions (v0.5 add-ins): the time compass, the 4D fractal dive, the oscilloscope, the complex warp (v0.9) and the plane sources
     const dim = (k, v) => send(sid, 'dim', { k, v });
@@ -313,7 +316,7 @@ textarea {
         c.bgSeg, c.bgNow,
         el('div', { className: 'line' }, btn('Next clip', () => send(sid, 'bgNext')),
           fileButton('Add videos', 'video/*,.mp4,.mov,.m4v,.webm', (files) => send(sid, 'addBgFiles', files))),
-        c.bgLevel.wrap)),
+        c.bgLevel.wrap, c.bgSound.wrap, el('div', { className: 'line' }, c.bgReact))),
       c.dimRow,
       el('div', { className: 'row' }, el('span', { textContent: 'Inputs' }), el('div', { className: 'line' },
         btn('Camera on/off', () => send(sid, w.s.video === 'camera' ? 'videoOff' : 'camera')),
@@ -357,7 +360,14 @@ textarea {
     for (const b of c.audioSeg.children) b.setAttribute('aria-checked', String(b.dataset.value === s.audio.mode));
     link(c.audioNow, s.audio.now ? `♪ ${s.audio.now}` : s.audio.label, s.audio.link);
     c.pause.textContent = s.audio.paused ? 'Play' : 'Pause';
-    for (const [sl, v] of [[c.volume, s.audio.volume], [c.lanes, s.audio.lanes], [c.bgLevel, s.bg.level], [c.speed, s.speed]]) {
+    const hasSound = s.bg.sound !== undefined;   // windows before v0.14 have no video sound
+    c.bgSound.wrap.hidden = !hasSound;
+    c.bgReact.hidden = !hasSound;
+    if (hasSound) {
+      c.bgReact.setAttribute('aria-pressed', String(!!s.bg.react));
+      c.bgReact.textContent = s.bg.react ? 'Visuals hear it: on' : 'Visuals hear it: off';
+    }
+    for (const [sl, v] of [[c.volume, s.audio.volume], [c.lanes, s.audio.lanes], [c.bgLevel, s.bg.level], [c.bgSound, s.bg.sound || 0], [c.speed, s.speed]]) {
       setIfIdle(sl.input, v);
       if (document.activeElement !== sl.input) sl.out.textContent = sl.fmt(+v);
     }

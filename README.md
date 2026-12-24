@@ -17,6 +17,7 @@ By xik6 (William Victor Newbold).
 - **Auto dimensions (v0.8).** Every operator in Dimensions changes by itself, each on its own timer: the time compass glides between its four directions, each plane mixes in new pictures from its menu, and the fractal, flow field and oscilloscope pick new settings.
 - **Complex warp (v0.9).** Any live picture, the Stream by default, bent through a complex map: z², exp z, 1/z, sin z, or log z, which rolls it into an endless spiral tunnel. The time compass spins it, breathes it and flies down the tunnel.
 - **Klein bottles (v0.11).** Any solid can become a Klein bottle with its MilkDrop picture, or the Stream, wrapped seamlessly round it. The screen rolls into a tube, rings round and passes through itself. One switch turns every solid into a bottle, and the new **klein** scene shows them off.
+- **Video sound (v0.14).** The background videos play with their sound, at their own level, from the window or the control panel. It crossfades with the picture and can move the visuals and meters with the radio.
 - **Hyper forms (v0.13).** Four new forms join the morph: a supersphere, a Riemann sphere with a Möbius flow, the hypersphere's Clifford torus turning in 4D, and a twistor (Hopf) torus. Eigenvalues drive them: the Möbius map's set how its picture streams and twists, and the 4D rotation's are its two spins. The new **hyper** scene shows them.
 - **Morphing solids (v0.12).** The solids bend from one form to another: cube, sphere, torus, tetrahedron and Klein bottle. Each one starts as a cube, goes through the forms in that order, then changes at random on its own timer. The **Solids** switch picks boxes, Klein bottles or morphing for every solid, and the new **morph** scene shows it off.
 - **Covered windows keep running (v0.10).** Chrome stops drawing a window that other windows cover, so OBS window capture froze any Nested Dimensions window that wasn't in front. The Mac launcher now switches that off more thoroughly, and a window that did pause says so, in the window and in the control panel.
@@ -110,10 +111,19 @@ The width and height come from the source's proportions, so a 4:3 video makes a 
 
 Open **Sources → Background**:
 
-- **Archive video** (the default) plays William Victor Newbold's videos from archive.org (about 60 items) behind the solids. Each is muted, plays a 1–2½ minute stretch from a random point, and crossfades into the next. Lighter files are chosen on phones. If a video won't load, the page tries the item's other servers and then moves on.
+- **Archive video** (the default) plays William Victor Newbold's videos from archive.org (about 60 items) behind the solids. Each plays a 1–2½ minute stretch from a random point and crossfades into the next. Lighter files are chosen on phones. If a video won't load, the page tries the item's other servers and then moves on.
 - **My videos** does the same with your own video files. Use **Video folder** to pick a folder of videos: Chrome and Edge remember it, and it loads again by itself every time the window opens or reloads. If Chrome asks again, press **Reconnect folders** (choosing "Allow on every visit" when Chrome offers it makes this automatic). Videos added one by one with **Add videos** are forgotten on reload. **Forget folders** clears the list. Each window remembers its own folders. If loading a remembered folder ever fails to finish, the next start waits for **Reconnect folders** instead of trying again by itself.
 - **Shader** is a slow generated nebula that swells with the bass. It also fills in while a video loads, or if archive.org can't be reached.
 - **Off** leaves it black.
+
+### Video sound (v0.14)
+
+The background videos play with their own sound. Set it with the **sound** slider under Background, in the window or on its card in the control panel. 0% is silent, and that is where it starts, so nothing gets louder until you turn it up. Each window remembers its own level.
+
+- **The crossfade:** the sound fades with the picture as one clip crossfades into the next.
+- **The mix:** it goes out through the same compressor as the radio and then the window's **volume**, so a window at volume 0 stays silent. It plays with the radio, with live input, or on its own when audio is off.
+- **Visuals hear it:** when this is on (the default), the videos' sound moves the visuals and the level meters along with the radio. Turn it off to hear the videos without them steering anything.
+- **The first click:** a browser won't start a video with sound before the page has had a click, so until then the videos keep playing muted. If one is held back, the Background section says to click the page once. The Mac launcher lifts that rule, so there the sound starts by itself.
 
 The background fills only what the 3D scene doesn't cover, so the solids stay solid. A little shows through their darkest parts, and it shows inside the nested frame. The Camera block can move it with `bg` (brightness, 1 = the level slider), `bgzoom`, `bgrot`, `bgx` and `bgy`; the scenes drift it against the camera for depth. Press **B** for the next clip.
 
@@ -123,7 +133,7 @@ Open **control.html** (the **Control panel** button or the **C** key in any visu
 
 - **Scene:** pick a scene, go to the next one, or load new MilkDrop presets. Set the speed.
 - **Audio:** Archive radio, Files, Live input or Off. Skip, pause, volume and lanes. **Add audio files** sends files from the panel straight to that window.
-- **Background:** Archive video, Videos, Shader or Off, the next clip, the level, and adding videos.
+- **Background:** Archive video, Videos, Shader or Off, the next clip, the level, the videos' sound and whether the visuals hear it, and adding videos.
 - **Inputs:** camera on or off, connect MIDI.
 - **Equations:** the full editor for the window you pick, with the same error messages as in the window.
 - **Window:** **Show** brings it to the front, even out of a fullscreen Space. **Fill screen** makes it cover its display while it stays on the normal desktop. **Hide controls** hides its on-screen controls for a clean picture; **Hide controls in all windows** and **Show controls in all windows** at the top do every window at once. Windows opened from the panel start with their controls hidden, keep them hidden after a reload, and ignore clicks on the picture; press **H** in the window or **Show controls** in the panel to bring them back. **Reload** and **Close** do what they say.
