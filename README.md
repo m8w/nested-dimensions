@@ -114,6 +114,7 @@ Open **Sources → Background**:
 
 - **Archive video** (the default) plays William Victor Newbold's videos from archive.org (about 60 items) behind the solids. Each plays a 1–2½ minute stretch from a random point and crossfades into the next. Lighter files are chosen on phones. If a video won't load, the page tries the item's other servers and then moves on.
 - **My videos** does the same with your own video files. Use **Video folder** to pick a folder of videos: Chrome and Edge remember it, and it loads again by itself every time the window opens or reloads. If Chrome asks again, press **Reconnect folders** (choosing "Allow on every visit" when Chrome offers it makes this automatic). Videos added one by one with **Add videos** are forgotten on reload. **Forget folders** clears the list. Each window remembers its own folders. If loading a remembered folder ever fails to finish, the next start waits for **Reconnect folders** instead of trying again by itself.
+- **Short clips play once (v0.16).** With this on (the default), each of your own videos that's shorter than its 1–2½ minute turn plays through once and crossfades into the next random one. Turn it off to loop short clips the way earlier versions did.
 - **Shader** is a slow generated nebula that swells with the bass. It also fills in while a video loads, or if archive.org can't be reached.
 - **Off** leaves it black.
 
