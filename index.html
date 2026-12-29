@@ -284,7 +284,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
         <label class="row" for="bgLevel"><span>level</span><input type="range" id="bgLevel" min="0" max="1" step="0.01" value="0.8"><output id="bgLevelOut" for="bgLevel">80%</output></label>
         <label class="row" for="bgSound"><span>sound</span><input type="range" id="bgSound" min="0" max="1" step="0.01" value="0"><output id="bgSoundOut" for="bgSound">0%</output></label>
       </div>
-      <div class="actions"><button class="key" id="bgReact" type="button" aria-pressed="true" title="Let the videos’ sound move the visuals and the level meters, along with the radio">Visuals hear it: on</button></div>
+      <div class="actions"><button class="key" id="bgReact" type="button" aria-pressed="true" title="Let the videos’ sound move the visuals and the level meters, along with the radio">Visuals hear it: on</button><button class="key" id="bgOnce" type="button" aria-pressed="true" title="Your short videos play through once, then crossfade to the next random one. Off: they loop for 1 to 2½ minutes. Changes from the next clip on.">Short clips play once: on</button></div>
       <div class="np" id="bgNow" hidden><div><span class="n">▸</span><a class="t" target="_blank" rel="noopener"></a><span class="tm"></span></div></div>
       <div class="actions"><button class="key" id="bgNext" type="button">Next clip</button><button class="key" id="bgAdd" type="button">Add videos</button><button class="key" id="bgFolder" type="button" hidden>Video folder</button><button class="key primary" id="bgReconnect" type="button" hidden>Reconnect folders</button><button class="key" id="bgForget" type="button" hidden>Forget folders</button></div>
       <div class="status" id="bgFolders"></div>
@@ -2617,7 +2617,7 @@ const BG_FADE = 3;
 const bg = {
   mode: 'off', gen: 0, a: null, b: null, fading: false, mix: 0, vis: 0, skip: false, preparing: false, idleUntil: 0,
   level: clamp(num(prefs.bgLevel, 0.8), 0, 1), files: [], bag: [], ids: null, fetching: null,
-  sound: clamp(num(prefs.bgSound, 0), 0, 1), react: prefs.bgReact !== false, soundBlocked: false, resumeAt: 0,
+  sound: clamp(num(prefs.bgSound, 0), 0, 1), react: prefs.bgReact !== false, once: prefs.bgOnce !== false, soundBlocked: false, resumeAt: 0,
   recent: loadList('nd.bgrecent.v1'), bad: new Set(), note: '', maxClip: 0,
 };
 async function bgCatalog() {
@@ -2698,6 +2698,8 @@ function makeClip(info) {
     const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : info.length;
     if (dur > 240) { const start = rand(0, dur - 170); try { el.currentTime = start; } catch (e) { /* start from the top */ } }
     if (bg.maxClip > 0) clip.seg = Math.min(clip.seg, bg.maxClip);
+    // v0.16: one of your own short videos plays through once, and the crossfade covers its last seconds
+    if (bg.once && bg.mode === 'files' && dur > BG_FADE * 2 && dur < clip.seg) clip.seg = dur - BG_FADE - 0.3;
   }, { once: true });
   const markReady = () => { if (!clip.ready && !el.seeking && el.readyState >= 3) clip.ready = true; };
   el.addEventListener('canplay', markReady);
@@ -2830,6 +2832,11 @@ function setBgReact(on) {
   savePrefs();
   if (audio.vid) { try { audio.vid.disconnect(audio.react); } catch (e) { /* was not joined */ } if (bg.react) audio.vid.connect(audio.react); }
   refreshBgSound();
+}
+function refreshBgOnce() {
+  const b = $('bgOnce');
+  b.setAttribute('aria-pressed', String(bg.once));
+  b.textContent = bg.once ? 'Short clips play once: on' : 'Short clips play once: off';
 }
 function refreshBgSound() {
   const b = $('bgReact');
@@ -3429,6 +3436,8 @@ setBgReact(bg.react);
 $('bgNext').addEventListener('click', () => { bg.skip = true; bg.idleUntil = 0; bgTick(); });
 $('bgAdd').addEventListener('click', () => $('fileBg').click());
 $('bgFolder').addEventListener('click', () => chooseFolder('bg'));
+$('bgOnce').addEventListener('click', () => { bg.once = !bg.once; prefs.bgOnce = bg.once; savePrefs(); refreshBgOnce(); });
+refreshBgOnce();
 $('bgReconnect').addEventListener('click', reconnectFolders);
 $('bgForget').addEventListener('click', () => forgetFolders('bg'));
 $('fileBg').addEventListener('change', (e) => {
