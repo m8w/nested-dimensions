@@ -16,6 +16,7 @@ By xik6 (William Victor Newbold).
 - **Dimensions (v0.5).** Complex time turns every equation's clock forward, backward or into imaginary time. Four new pictures can go on any plane: a deep dive through the 4D Julia–Mandelbrot object, the Lorenz system in complex time, a complex flow field, and an oscilloscope of four complex variables w, x, y, z.
 - **Auto dimensions (v0.8).** Every operator in Dimensions changes by itself, each on its own timer: the time compass glides between its four directions, each plane mixes in new pictures from its menu, and the fractal, flow field and oscilloscope pick new settings.
 - **Complex warp (v0.9).** Any live picture, the Stream by default, bent through a complex map: z², exp z, 1/z, sin z, or log z, which rolls it into an endless spiral tunnel. The time compass spins it, breathes it and flies down the tunnel.
+- **Added presets (v0.15).** The MilkDrop planes also draw from [`presets-extra.js`](presets-extra.js), starting with *prismatic kifs bloom* by esapism.
 - **Klein bottles (v0.11).** Any solid can become a Klein bottle with its MilkDrop picture, or the Stream, wrapped seamlessly round it. The screen rolls into a tube, rings round and passes through itself. One switch turns every solid into a bottle, and the new **klein** scene shows them off.
 - **Video sound (v0.14).** The background videos play with their sound, at their own level, from the window or the control panel. It crossfades with the picture and can move the visuals and meters with the radio.
 - **Hyper forms (v0.13).** Four new forms join the morph: a supersphere, a Riemann sphere with a Möbius flow, the hypersphere's Clifford torus turning in 4D, and a twistor (Hopf) torus. Eigenvalues drive them: the Möbius map's set how its picture streams and twists, and the 4D rotation's are its two spins. The new **hyper** scene shows them.
@@ -275,7 +276,7 @@ If a window still pauses, it says so when it comes back, and its card in the con
 
 - **GitHub Pages:** Settings → Pages → Build and deployment → Deploy from a branch → `main`, `/ (root)` → Save. The site appears at the address above a minute later.
 - **Locally:** run any static server in this folder, for example `python3 -m http.server`, then open http://localhost:8000. Camera, microphone and MIDI only work over https or on localhost.
-- There is no build step. Everything is in `index.html`, with the add-ins (v0.5 onward) in `addins.js`; the libraries load from jsDelivr: three.js 0.186.1, butterchurn 2.6.7 and butterchurn-presets 2.4.7.
+- There is no build step. Everything is in `index.html`, with the add-ins (v0.5 onward) in `addins.js` and added presets in `presets-extra.js`; the libraries load from jsDelivr: three.js 0.186.1, butterchurn 2.6.7 and butterchurn-presets 2.4.7.
 
 ## With a streaming rig
 
@@ -404,6 +405,7 @@ Because scenes are plain text, ButterForge-style tools can write, mutate and seq
 - [three.js](https://threejs.org) (MIT)
 - [Butterchurn](https://github.com/jberg/butterchurn) by Jordan Berg, a WebGL implementation of MilkDrop (MIT). MilkDrop was created by Ryan Geiss.
 - [butterchurn-presets](https://github.com/jberg/butterchurn-presets): presets by the MilkDrop community; each preset's title names its authors.
+- *prismatic kifs bloom* by esapism, from [trips-and-milks](https://github.com/pelsmith3377/trips-and-milks); its `.trip` version is marked CC0.
 
 ## License
 

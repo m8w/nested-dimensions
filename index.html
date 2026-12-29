@@ -178,7 +178,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
 
 <header class="mast" id="mast">
   <div class="plate ident">
-    <div class="wordmark">nested dimensions<small id="verTag">v0.14</small></div>
+    <div class="wordmark">nested dimensions<small id="verTag">v0.15</small></div>
     <div class="readout"><b id="sceneLabel">orbit</b> · <span id="fpsLabel">-- fps</span> · <span id="audioLabel">no audio</span></div>
     <div class="now" id="nowLine" hidden><b>♪</b><span id="nowTitle"></span></div>
     <div class="presets">
@@ -335,6 +335,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
 </script>
 <script defer src="https://cdn.jsdelivr.net/npm/butterchurn@2.6.7/lib/butterchurn.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/butterchurn-presets@2.4.7/lib/butterchurnPresets.min.js"></script>
+<script defer src="./presets-extra.js?v=1"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js';
 
@@ -2119,9 +2120,11 @@ try {
   const src = lib && (lib.getPresets ? lib : lib.default);
   if (src && src.getPresets) PRESETS = src.getPresets();
 } catch (e) { PRESETS = {}; }
+PRESETS = { ...PRESETS, ...(window.ndExtraPresets || {}) };   // v0.15: presets-extra.js
 const PRESET_NAMES = Object.keys(PRESETS);
 // Presets that keep moving without audio, so the page looks alive before any sound arrives
 const QUIET_FRIENDLY = [
+  "esapism - prismatic kifs bloom",
   "ORB - Waaa",
   "martin - another kind of groove",
   "TonyMilkdrop - Magellan's Nebula [Flexi - you enter first + multiverse]",
@@ -3598,7 +3601,7 @@ if (prefs.bare ?? FROM_PANEL) setBare(true, true);   // controls stay hidden in 
    can be edited from the panel, even one sitting fullscreen in its own Space. */
 const SID = Math.random().toString(36).slice(2, 10);
 let remote = null;
-if (WID !== '1') $('verTag').textContent = `v0.14 · window ${WID}`;
+if (WID !== '1') $('verTag').textContent = `v0.15 · window ${WID}`;
 function remoteStatus() {
   const t = engine.lastStarted && engine.lastStarted.lane.cur === engine.lastStarted ? engine.lastStarted : null;
   const clip = bg.fading && bg.b ? bg.b : bg.a;
