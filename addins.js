@@ -29,9 +29,12 @@
    - Beings (src 14, v0.17). A living colony of six-dimensional beings with three kinds of time, from
      beings.js. Sound is their food: the bass feeds them. Near imaginary time they stop, and every
      moment they have lived is laid out at once.
+   - 3D beings (v0.18). The same colony as solid tubes in the scene itself, from bodies3d.js. They pass
+     in front of, behind and through the planes. Off until you turn it on.
    --------------------------------------------------------------------------------------------- */
 
-import { createBeings, DARK, TOGETHER } from './beings.js?v=1';
+import { createBeings, DARK, TOGETHER } from './beings.js?v=2';
+import { makeBodies } from './bodies3d.js?v=1';
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -269,7 +272,7 @@ export function install(ctx) {
     theta: 0, src: [0, 0, 0, 0], phi: 90, dive: 0.25, twist: 0.6, c: 'Spiral', span: 1.1, fsel: 1, osys: 0, orate: 1,
     auto: !stillPlease, pace: 30, autoOff: [],
     wsel: 0, win: 10, wamt: 1, wspin: 0.3, wgrid: 0,
-    btime: TOGETHER, bdims: 6,
+    btime: TOGETHER, bdims: 6, b3d: false, bsize: 1,
   };
   let ui = { ...DEF };
   try { ui = { ...DEF, ...(JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}) }; } catch (e) { ui = { ...DEF }; }
@@ -709,7 +712,7 @@ export function install(ctx) {
 
   /* ---------------------------------------------------------------- 6 · beings */
   const BW = coarse ? 512 : 960, BH = Math.round(BW * 9 / 16);
-  const be = { w: null, canvas: document.createElement('canvas'), g: null, tex: null, seen: false, food: 0.85, still: 0, shown: false };
+  const be = { w: null, canvas: document.createElement('canvas'), g: null, tex: null, seen: false, food: 0.85, still: 0, shown: false, beat: 0, b3: null };
   be.canvas.width = BW; be.canvas.height = BH;
   be.g = be.canvas.getContext('2d');
   be.tex = new THREE.CanvasTexture(be.canvas);
@@ -721,7 +724,7 @@ export function install(ctx) {
     be.w.seed();
     for (let k = 0; k < 400; k++) be.w.step(1 / 12);
   }
-  function beRender(dt) {
+  function beStep(dt) {
     if (!be.w) beStart();
     const { S } = be.w, real = Math.abs(Math.cos(live.theta));
     if (ui.btime !== 2) { if (S.mode !== ui.btime) be.w.setMode(ui.btime); }
@@ -734,8 +737,28 @@ export function install(ctx) {
       if (!S.b.length) be.w.seed();
     }
     be.w.turn(Math.min(Math.abs(dt), 0.2) * 0.6);
+  }
+  function beDraw() {
     be.w.draw(be.g, BW, BH, { pal: DARK, nows: !!be.still, fine: 2 });
     be.tex.needsUpdate = true;
+  }
+  // the same colony as solid bodies in the scene, among the planes
+  const RGB = DARK.forms.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255));
+  function be3D() {
+    if (!ctx.scene) return;
+    if (!be.b3) { be.b3 = makeBodies(THREE, { max: 150, segs: coarse ? 130 : 180, sides: coarse ? 4 : 6 }); be.b3.mat.uniforms.uGlow.value = 0.35; ctx.scene.add(be.b3.mesh); }
+    be.b3.mesh.visible = true;
+    const { S, M } = be.w, k = ui.bsize, list = [], ghosts = [], beat = 1 + be.beat * 0.12;
+    const at = (p, r) => { let q = 0; for (let i = 0; i < 6; i++) q += M[r][i] * p[i]; return q * 1.9 * k; };
+    for (const b of S.b) {
+      let h = 0; for (let r = 3; r < 6; r++) h += (at(b.p, r) / (1.9 * k)) ** 2;
+      const a = clamp(1.1 - Math.sqrt(h) * 0.6, 0.15, 1) * (be.w.nature(b) === 2 ? 0.15 + 0.85 * b.vis : 1);
+      const body = { s: 0.24 * k * (0.6 + 0.5 * clamp(b.e, 0, 1.5)) * beat, sz: b.sz, ph: b.ph, f: b.f, c: RGB[b.f], w: 0.085, a };
+      list.push({ ...body, x: at(b.p, 0), y: at(b.p, 1), z: at(b.p, 2) });
+      // one without flow keeps its other moments: thin copies where else it is
+      if (be.w.nature(b) === 2) for (const r of b.rec.slice(-2)) ghosts.push({ ...body, s: body.s * 0.7, w: 0.03, a: a * 0.45, x: at(r.p, 0), y: at(r.p, 1), z: at(r.p, 2) });
+    }
+    be.b3.update(list.concat(ghosts), M);
   }
 
   /* ---------------------------------------------------------------- sources */
@@ -775,6 +798,7 @@ export function install(ctx) {
     inp.oblow = sc.blow;
     // the music is their food; in silence there is still enough to live on
     be.food += (0.85 + clamp(num(inp.bass_att, 0), 0, 1.5) * 0.45 - be.food) * 0.02;
+    be.beat = clamp(num(inp.bass_att, 0), 0, 2);
     inp.bflop = be.w ? be.w.S.pulse : 0;
     inp.blive = be.w ? be.w.S.b.length / 100 : 0;
     const o = sc.out;
@@ -810,7 +834,9 @@ export function install(ctx) {
     if (which.some(Boolean)) scRender(which, Math.abs(lastDt) || 1 / 60);
     else for (const t of sc.trail) if (t.length > 2) t.splice(0, t.length - 2);
     if (used.has(13)) wpRender(bright);
-    if (used.has(14)) beRender(lastDt);
+    if (used.has(14) || ui.b3d) beStep(lastDt);
+    if (used.has(14)) beDraw();
+    if (ui.b3d) be3D(); else if (be.b3) be.b3.mesh.visible = false;
     renderer.setRenderTarget(null);
     if (sheetOpen()) refreshClock();
   }
@@ -1012,6 +1038,8 @@ export function install(ctx) {
     else if (k === 'wgrid') ui.wgrid = clamp(+v || 0, 0, 1);
     else if (k === 'btime') { if (BEING_TIMES.some((x) => x[0] === +v)) ui.btime = +v; }
     else if (k === 'bdims') ui.bdims = clamp(Math.round(+v) || 6, 3, 6);
+    else if (k === 'b3d') ui.b3d = !!v;
+    else if (k === 'bsize') ui.bsize = clamp(+v || 1, 0.3, 3);
     else if (k === 'bseed') { be.w = null; }
     else if (k === 'src' && Array.isArray(v)) { const i = clamp(v[0] | 0, 0, 3); ui.src[i] = allSources().some((s) => s.id === +v[1]) ? +v[1] : 0; }
     else return false;
@@ -1068,6 +1096,9 @@ export function install(ctx) {
 
     refs.bSeg = seg('dmBtime', BEING_TIMES, (v) => set('btime', v), 'Kind of time the beings live in');
     refs.bdims = row('dmBdims', 'dimensions', 3, 6, 1, ui.bdims, (v) => String(Math.round(v)), (v) => set('bdims', v));
+    refs.b3Btn = el('button', { className: 'key', type: 'button', id: 'dmB3d', title: 'The colony as solid bodies among the planes' });
+    refs.b3Btn.addEventListener('click', () => set('b3d', !ui.b3d));
+    refs.bsize = row('dmBsize', '3D size', 0.3, 3, 0.05, ui.bsize, (v) => v.toFixed(2), (v) => set('bsize', v));
     const seedBtn = el('button', { className: 'key', type: 'button', textContent: 'New life' });
     seedBtn.addEventListener('click', () => set('bseed'));
 
@@ -1098,8 +1129,8 @@ export function install(ctx) {
         hint('Four complex variables w, x, y, z, each in its own complex plane, all following the time compass. Hénon–Heiles is a true complex-time flow; when it meets a singularity it starts again and oblow pulses. Equations read owr, owi … ozr, ozi (−1 to 1).')),
       sec('Complex warp', refs.wSeg, refs.wInSeg, el('div', { className: 'rows' }, refs.wamt.wrap, refs.wspin.wrap, refs.wgrid.wrap),
         hint('A live picture seen through a complex map, mirror-tiled so it covers the whole plane. Put it on a plane as source 13 (Complex warp). Real time spins the map, imaginary time breathes it in and out, backward time spins it the other way. log z rolls the picture into a spiral tunnel: imaginary time flies down it forever, and amount sets how many arms. Grid draws where the square grid lands. The camera block can steer it with wsel, wamt, wspin and wgrid.')),
-      sec('Beings', refs.bSeg, el('div', { className: 'rows' }, refs.bdims.wrap), el('div', { className: 'actions' }, seedBtn),
-        hint('A colony of six-dimensional beings. Put it on a plane as source 14. The bass is their food. Some keep their own clock, some share a real present, and some step between moments without moving. At 90° on the time compass they stop, and every moment they have lived is shown at once. Backward time doesn’t unlive them. Equations read bflop, a pulse when one changes form, and blive, how many are alive ÷ 100.')),
+      sec('Beings', refs.bSeg, el('div', { className: 'rows' }, refs.bdims.wrap, refs.bsize.wrap), el('div', { className: 'actions' }, refs.b3Btn, seedBtn),
+        hint('A colony of six-dimensional beings. Put it on a plane as source 14, or turn on 3D beings to let them loose among the planes as solid bodies. The bass is their food. Some keep their own clock, some share a real present, and some step between moments without moving. At 90° on the time compass they stop, and every moment they have lived is shown at once. Backward time doesn’t unlive them. Equations read bflop, a pulse when one changes form, and blive, how many are alive ÷ 100.')),
     );
   }
 
@@ -1120,7 +1151,8 @@ export function install(ctx) {
     setRow(refs.phi, ui.phi); setRow(refs.dive, ui.dive); setRow(refs.twist, ui.twist); setRow(refs.span, ui.span); setRow(refs.orate, ui.orate);
     setRow(refs.wamt, ui.wamt); setRow(refs.wspin, ui.wspin); setRow(refs.wgrid, ui.wgrid);
     mark(refs.cSeg, ui.c); mark(refs.fSeg, ui.fsel); mark(refs.oSeg, ui.osys); mark(refs.wSeg, ui.wsel); mark(refs.wInSeg, ui.win);
-    mark(refs.bSeg, ui.btime); setRow(refs.bdims, ui.bdims);
+    mark(refs.bSeg, ui.btime); setRow(refs.bdims, ui.bdims); setRow(refs.bsize, ui.bsize);
+    refs.b3Btn.textContent = ui.b3d ? '3D beings: on' : '3D beings: off'; refs.b3Btn.setAttribute('aria-pressed', String(ui.b3d));
     refreshClock();
   }
   let clockTick = 0;
@@ -1141,7 +1173,7 @@ export function install(ctx) {
       theta: Math.round(wrapDeg(ui.theta)), phi: Math.round(ui.phi * 2) / 2, dive: Math.round(ui.dive * 100) / 100, twist: Math.round(ui.twist * 100) / 100,
       c: ui.c, osys: ui.osys, fsel: ui.fsel, src: [...ui.src],
       auto: ui.auto, pace: ui.pace, autoOff: [...ui.autoOff], autoGroups: AUTO_GROUPS, autoNext: autoNext(),
-      wsel: ui.wsel, win: ui.win, warps: WARPS, warpInputs: WARP_INPUTS,
+      b3d: ui.b3d, bsize: ui.bsize, wsel: ui.wsel, win: ui.win, warps: WARPS, warpInputs: WARP_INPUTS,
       depth: Math.round(jb.depth * 10) / 10, steering: Math.abs(live.theta - ui.theta * DEG) > 1e-6,
       sources: allSources().map((s) => [s.id, s.name]), cs: C_PRESETS.map((p) => p[0]), systems: SYSTEMS, flows: FLOWS,
     };

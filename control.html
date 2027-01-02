@@ -282,6 +282,9 @@ textarea {
     c.wInSel = el('select', {});
     c.wInSel.setAttribute('aria-label', 'Complex warp picture');
     c.wInSel.addEventListener('change', () => dim('win', +c.wInSel.value));
+    // v0.18: the beings as solid bodies among the planes
+    c.b3d = btn('3D beings', () => dim('b3d', !(w.s.dim && w.s.dim.b3d)));
+    c.bsize = slider('3D size', 0.3, 3, 0.05, (v) => v.toFixed(2), (v) => dim('bsize', v));
     c.dimNow = el('div', { className: 'now' });
     c.srcSels = BLOCKS.slice(1).map(([key, label], i) => {
       const s = el('select', {});
@@ -294,6 +297,7 @@ textarea {
       c.theta.wrap, c.thetaSeg,
       el('div', { className: 'line' }, c.cSel, btn('New dive', () => dim('newDive')), c.oSel, btn('New start', () => dim('kick'))),
       el('div', { className: 'line' }, c.wSel, c.wInSel),
+      el('div', { className: 'line' }, c.b3d), c.bsize.wrap,
       c.phi.wrap, c.dive.wrap, c.dimNow,
       ...c.srcSels.map(({ s, label }) => {
         const row = el('label', { className: 'slider' }, el('span', { textContent: label }), s);
@@ -391,6 +395,9 @@ textarea {
         setIfIdle(sl.input, v);
         if (document.activeElement !== sl.input) sl.out.textContent = sl.fmt(+v);
       }
+      c.b3d.hidden = c.bsize.wrap.hidden = d.bsize === undefined;   // windows still on v0.17 have no 3D beings
+      c.b3d.setAttribute('aria-pressed', String(!!d.b3d));
+      if (d.bsize !== undefined) { setIfIdle(c.bsize.input, d.bsize); if (document.activeElement !== c.bsize.input) c.bsize.out.textContent = c.bsize.fmt(+d.bsize); }
       for (const b of c.thetaSeg.children) b.setAttribute('aria-checked', String(+b.dataset.value === d.theta));
       c.srcSels.forEach(({ s: sel }, i) => {
         fill(sel, d.sources);

@@ -245,6 +245,7 @@ A living colony of six-dimensional beings, from `beings.js`. They feed, divide, 
 - **The music feeds them.** More bass means more food and a bigger colony. In silence there is still enough to live on.
 - **Time compass.** Near ±90°, where real time stops, they stop too and every moment shows at once. In backward time they live on forward.
 - **Dimensions** closes the world down from six to three. **New life** starts another colony.
+- **3D beings (v0.18).** Turn this on, here or in the control panel, and the same colony leaves the picture: each body is a solid tube in the scene, passing in front of, behind and through the planes, and leaving the scene's trails. **3D size** spreads them out. It works with or without source 14, and it is off until you turn it on. The bodies are drawn by `bodies3d.js`, which the "Many-timed colony" page also uses.
 
 This is an artwork, not a physics simulation.
 
