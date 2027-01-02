@@ -31,9 +31,11 @@
      moment they have lived is laid out at once.
    - 3D beings (v0.18). The same colony as solid tubes in the scene itself, from bodies3d.js. They pass
      in front of, behind and through the planes. Off until you turn it on.
+   - Famines and work (v0.19). Famines come with an omen the beings learn to read, and each being
+     specializes in its own life. Stored food thickens a 3D body.
    --------------------------------------------------------------------------------------------- */
 
-import { createBeings, DARK, TOGETHER } from './beings.js?v=2';
+import { createBeings, DARK, TOGETHER } from './beings.js?v=3';
 import { makeBodies } from './bodies3d.js?v=1';
 
 const TAU = Math.PI * 2;
@@ -272,7 +274,7 @@ export function install(ctx) {
     theta: 0, src: [0, 0, 0, 0], phi: 90, dive: 0.25, twist: 0.6, c: 'Spiral', span: 1.1, fsel: 1, osys: 0, orate: 1,
     auto: !stillPlease, pace: 30, autoOff: [],
     wsel: 0, win: 10, wamt: 1, wspin: 0.3, wgrid: 0,
-    btime: TOGETHER, bdims: 6, b3d: false, bsize: 1,
+    btime: TOGETHER, bdims: 6, b3d: false, bsize: 1, bfam: true,
   };
   let ui = { ...DEF };
   try { ui = { ...DEF, ...(JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}) }; } catch (e) { ui = { ...DEF }; }
@@ -728,7 +730,7 @@ export function install(ctx) {
     if (!be.w) beStart();
     const { S } = be.w, real = Math.abs(Math.cos(live.theta));
     if (ui.btime !== 2) { if (S.mode !== ui.btime) be.w.setMode(ui.btime); }
-    S.dims = ui.bdims; S.food = be.food;
+    S.dims = ui.bdims; S.food = be.food; S.famine = ui.bfam;
     // life can't be run backward: they live on in backward time, and stop as real time stops
     be.still = ui.btime === 2 || real < 0.15 ? 1 : 0;
     if (!be.still) {
@@ -753,7 +755,7 @@ export function install(ctx) {
     for (const b of S.b) {
       let h = 0; for (let r = 3; r < 6; r++) h += (at(b.p, r) / (1.9 * k)) ** 2;
       const a = clamp(1.1 - Math.sqrt(h) * 0.6, 0.15, 1) * (be.w.nature(b) === 2 ? 0.15 + 0.85 * b.vis : 1);
-      const body = { s: 0.24 * k * (0.6 + 0.5 * clamp(b.e, 0, 1.5)) * beat, sz: b.sz, ph: b.ph, f: b.f, c: RGB[b.f], w: 0.085, a };
+      const body = { s: 0.24 * k * (0.6 + 0.5 * clamp(b.e, 0, 1.5)) * beat, sz: b.sz, ph: b.ph, f: b.f, c: RGB[b.f], w: 0.085 * (1 + b.st), a };
       list.push({ ...body, x: at(b.p, 0), y: at(b.p, 1), z: at(b.p, 2) });
       // one without flow keeps its other moments: thin copies where else it is
       if (be.w.nature(b) === 2) for (const r of b.rec.slice(-2)) ghosts.push({ ...body, s: body.s * 0.7, w: 0.03, a: a * 0.45, x: at(r.p, 0), y: at(r.p, 1), z: at(r.p, 2) });
@@ -800,6 +802,8 @@ export function install(ctx) {
     be.food += (0.85 + clamp(num(inp.bass_att, 0), 0, 1.5) * 0.45 - be.food) * 0.02;
     be.beat = clamp(num(inp.bass_att, 0), 0, 2);
     inp.bflop = be.w ? be.w.S.pulse : 0;
+    inp.bomen = be.w && !be.still ? be.w.S.omen : 0;
+    inp.bfamine = be.w && !be.still ? 1 - be.w.S.fed : 0;
     inp.blive = be.w ? be.w.S.b.length / 100 : 0;
     const o = sc.out;
     inp.owr = o[0]; inp.owi = o[1]; inp.oxr = o[2]; inp.oxi = o[3]; inp.oyr = o[4]; inp.oyi = o[5]; inp.ozr = o[6]; inp.ozi = o[7];
@@ -1039,6 +1043,7 @@ export function install(ctx) {
     else if (k === 'btime') { if (BEING_TIMES.some((x) => x[0] === +v)) ui.btime = +v; }
     else if (k === 'bdims') ui.bdims = clamp(Math.round(+v) || 6, 3, 6);
     else if (k === 'b3d') ui.b3d = !!v;
+    else if (k === 'bfam') ui.bfam = !!v;
     else if (k === 'bsize') ui.bsize = clamp(+v || 1, 0.3, 3);
     else if (k === 'bseed') { be.w = null; }
     else if (k === 'src' && Array.isArray(v)) { const i = clamp(v[0] | 0, 0, 3); ui.src[i] = allSources().some((s) => s.id === +v[1]) ? +v[1] : 0; }
@@ -1099,6 +1104,8 @@ export function install(ctx) {
     refs.b3Btn = el('button', { className: 'key', type: 'button', id: 'dmB3d', title: 'The colony as solid bodies among the planes' });
     refs.b3Btn.addEventListener('click', () => set('b3d', !ui.b3d));
     refs.bsize = row('dmBsize', '3D size', 0.3, 3, 0.05, ui.bsize, (v) => v.toFixed(2), (v) => set('bsize', v));
+    refs.bfBtn = el('button', { className: 'key', type: 'button', id: 'dmBfam', title: 'Hard times, each with an omen first' });
+    refs.bfBtn.addEventListener('click', () => set('bfam', !ui.bfam));
     const seedBtn = el('button', { className: 'key', type: 'button', textContent: 'New life' });
     seedBtn.addEventListener('click', () => set('bseed'));
 
@@ -1129,8 +1136,8 @@ export function install(ctx) {
         hint('Four complex variables w, x, y, z, each in its own complex plane, all following the time compass. Hénon–Heiles is a true complex-time flow; when it meets a singularity it starts again and oblow pulses. Equations read owr, owi … ozr, ozi (−1 to 1).')),
       sec('Complex warp', refs.wSeg, refs.wInSeg, el('div', { className: 'rows' }, refs.wamt.wrap, refs.wspin.wrap, refs.wgrid.wrap),
         hint('A live picture seen through a complex map, mirror-tiled so it covers the whole plane. Put it on a plane as source 13 (Complex warp). Real time spins the map, imaginary time breathes it in and out, backward time spins it the other way. log z rolls the picture into a spiral tunnel: imaginary time flies down it forever, and amount sets how many arms. Grid draws where the square grid lands. The camera block can steer it with wsel, wamt, wspin and wgrid.')),
-      sec('Beings', refs.bSeg, el('div', { className: 'rows' }, refs.bdims.wrap, refs.bsize.wrap), el('div', { className: 'actions' }, refs.b3Btn, seedBtn),
-        hint('A colony of six-dimensional beings. Put it on a plane as source 14, or turn on 3D beings to let them loose among the planes as solid bodies. The bass is their food. Some keep their own clock, some share a real present, and some step between moments without moving. At 90° on the time compass they stop, and every moment they have lived is shown at once. Backward time doesn’t unlive them. Equations read bflop, a pulse when one changes form, and blive, how many are alive ÷ 100.')),
+      sec('Beings', refs.bSeg, el('div', { className: 'rows' }, refs.bdims.wrap, refs.bsize.wrap), el('div', { className: 'actions' }, refs.b3Btn, refs.bfBtn, seedBtn),
+        hint('A colony of six-dimensional beings. Put it on a plane as source 14, or turn on 3D beings to let them loose among the planes as solid bodies. The bass is their food. Some keep their own clock, some share a real present, and some step between moments without moving. At 90° on the time compass they stop, and every moment they have lived is shown at once. Backward time doesn’t unlive them. With famines on, closing rings are an omen, and about twelve seconds later the food nearly goes. Each being becomes a gatherer, watcher, storer or carer by what it does; a solid core is stored food. Equations read bomen and bfamine (0 to 1), bflop, a pulse when one changes form, and blive, how many are alive ÷ 100.')),
     );
   }
 
@@ -1153,6 +1160,7 @@ export function install(ctx) {
     mark(refs.cSeg, ui.c); mark(refs.fSeg, ui.fsel); mark(refs.oSeg, ui.osys); mark(refs.wSeg, ui.wsel); mark(refs.wInSeg, ui.win);
     mark(refs.bSeg, ui.btime); setRow(refs.bdims, ui.bdims); setRow(refs.bsize, ui.bsize);
     refs.b3Btn.textContent = ui.b3d ? '3D beings: on' : '3D beings: off'; refs.b3Btn.setAttribute('aria-pressed', String(ui.b3d));
+    refs.bfBtn.textContent = ui.bfam ? 'Famines: on' : 'Famines: off'; refs.bfBtn.setAttribute('aria-pressed', String(ui.bfam));
     refreshClock();
   }
   let clockTick = 0;
