@@ -26,7 +26,12 @@
      mirror-tiled over the whole complex plane, so every map has something to show everywhere. The
      time compass drives it: real time spins the map, imaginary time breathes it in and out (and
      flies endlessly down the log z tunnel), backward time spins it the other way.
+   - Beings (src 14, v0.17). A living colony of six-dimensional beings with three kinds of time, from
+     beings.js. Sound is their food: the bass feeds them. Near imaginary time they stop, and every
+     moment they have lived is laid out at once.
    --------------------------------------------------------------------------------------------- */
+
+import { createBeings, DARK, TOGETHER } from './beings.js?v=1';
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -37,6 +42,7 @@ export const C_PRESETS = [
 ];
 export const SYSTEMS = ['Hénon–Heiles', 'Complex Lorenz', 'Oscillator ring'];
 export const FLOWS = ['iz', 'z² + 1', 'z³ − 1', 'sin z'];
+export const BEING_TIMES = [[TOGETHER, 'All three'], [0, 'Own clocks'], [1, 'Real present'], [2, 'Every moment']];
 export const WARPS = ['z²', 'exp z', '1/z', 'sin z', 'log z tunnel'];
 export const WARP_INPUTS = [[10, 'Stream'], [9, 'MilkDrop A'], [11, 'MilkDrop B'], [12, 'Nested']];
 
@@ -263,6 +269,7 @@ export function install(ctx) {
     theta: 0, src: [0, 0, 0, 0], phi: 90, dive: 0.25, twist: 0.6, c: 'Spiral', span: 1.1, fsel: 1, osys: 0, orate: 1,
     auto: !stillPlease, pace: 30, autoOff: [],
     wsel: 0, win: 10, wamt: 1, wspin: 0.3, wgrid: 0,
+    btime: TOGETHER, bdims: 6,
   };
   let ui = { ...DEF };
   try { ui = { ...DEF, ...(JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}) }; } catch (e) { ui = { ...DEF }; }
@@ -700,6 +707,37 @@ export function install(ctx) {
     pass(wp.mat, wp.rt);
   }
 
+  /* ---------------------------------------------------------------- 6 · beings */
+  const BW = coarse ? 512 : 960, BH = Math.round(BW * 9 / 16);
+  const be = { w: null, canvas: document.createElement('canvas'), g: null, tex: null, seen: false, food: 0.85, still: 0, shown: false };
+  be.canvas.width = BW; be.canvas.height = BH;
+  be.g = be.canvas.getContext('2d');
+  be.tex = new THREE.CanvasTexture(be.canvas);
+  be.tex.minFilter = THREE.LinearFilter; be.tex.generateMipmaps = false;
+  function beStart() {
+    // nothing is made until a plane first shows them; then they arrive already living
+    be.w = createBeings({ max: coarse ? 70 : 110 });
+    be.w.S.food = be.food;
+    be.w.seed();
+    for (let k = 0; k < 400; k++) be.w.step(1 / 12);
+  }
+  function beRender(dt) {
+    if (!be.w) beStart();
+    const { S } = be.w, real = Math.abs(Math.cos(live.theta));
+    if (ui.btime !== 2) { if (S.mode !== ui.btime) be.w.setMode(ui.btime); }
+    S.dims = ui.bdims; S.food = be.food;
+    // life can't be run backward: they live on in backward time, and stop as real time stops
+    be.still = ui.btime === 2 || real < 0.15 ? 1 : 0;
+    if (!be.still) {
+      let left = Math.min(Math.abs(dt) * real, 0.2);
+      while (left > 1e-5) { const h = Math.min(left, 0.06); be.w.step(h); left -= h; }
+      if (!S.b.length) be.w.seed();
+    }
+    be.w.turn(Math.min(Math.abs(dt), 0.2) * 0.6);
+    be.w.draw(be.g, BW, BH, { pal: DARK, nows: !!be.still, fine: 2 });
+    be.tex.needsUpdate = true;
+  }
+
   /* ---------------------------------------------------------------- sources */
   const SOURCES = [
     { id: 1, name: '4D fractal dive', tex: () => jb.rt.texture, aspect: JW / JH },
@@ -711,6 +749,7 @@ export function install(ctx) {
     { id: 7, name: 'Oscilloscope y', tex: () => sc.texs[2], aspect: 1 },
     { id: 8, name: 'Oscilloscope z', tex: () => sc.texs[3], aspect: 1 },
     { id: 13, name: 'Complex warp', tex: () => wp.rt.texture, aspect: WW / WH },
+    { id: 14, name: 'Beings', tex: () => be.tex, aspect: BW / BH },
   ];
   const allSources = () => [{ id: 0, name: 'Its own picture' }, ...SOURCES, ...(ctx.BUILTIN || [])];
   function source(id) {
@@ -734,6 +773,10 @@ export function install(ctx) {
     inp.tim = tim;
     inp.jdepth = jb.depth;
     inp.oblow = sc.blow;
+    // the music is their food; in silence there is still enough to live on
+    be.food += (0.85 + clamp(num(inp.bass_att, 0), 0, 1.5) * 0.45 - be.food) * 0.02;
+    inp.bflop = be.w ? be.w.S.pulse : 0;
+    inp.blive = be.w ? be.w.S.b.length / 100 : 0;
     const o = sc.out;
     inp.owr = o[0]; inp.owi = o[1]; inp.oxr = o[2]; inp.oxi = o[3]; inp.oyr = o[4]; inp.oyi = o[5]; inp.ozr = o[6]; inp.ozi = o[7];
   }
@@ -767,6 +810,7 @@ export function install(ctx) {
     if (which.some(Boolean)) scRender(which, Math.abs(lastDt) || 1 / 60);
     else for (const t of sc.trail) if (t.length > 2) t.splice(0, t.length - 2);
     if (used.has(13)) wpRender(bright);
+    if (used.has(14)) beRender(lastDt);
     renderer.setRenderTarget(null);
     if (sheetOpen()) refreshClock();
   }
@@ -777,7 +821,7 @@ export function install(ctx) {
      - Time compass: glides to one of its four directions (forward 0°, imaginary 90°, backward 180°, −90°)
        or to an angle between them. Time stands still at ±90°, so those stops are kept short.
      - Plane sources: each plane, on its own timer, picks from its menu: its own picture, one of the other
-       layers (MilkDrop A, Stream, MilkDrop B, Nested) or the dive, Lorenz or flow field picture (never the
+       layers (MilkDrop A, Stream, MilkDrop B, Nested) or the dive, Lorenz, flow field, warp or beings picture (never the
        oscilloscope boxes). At most two planes show those at once, to keep the frame rate up. A scene that sets src itself keeps its choice.
      - 4D fractal dive: morphs to a new Julia c and glides the slice, twist and dive speed.
      - Lorenz window, flow field equation, oscilloscope system and rate.
@@ -844,13 +888,14 @@ export function install(ctx) {
   }
   function autoPlane(i) {
     const own = ctx.PLANES[i].key, cur = ui.src[i] || 0;
-    const busy = ui.src.filter((s, k) => k !== i && ((s >= 1 && s <= 8) || s === 13)).length;
+    const busy = ui.src.filter((s, k) => k !== i && ((s >= 1 && s <= 8) || s === 13 || s === 14)).length;
     const opts = [[0, 8]];
     for (const b of ctx.BUILTIN || []) if (b.key !== own) opts.push([b.id, 2]);
     // the oscilloscope pictures (4 – 8) are left out of the mix; they can still be picked by hand
     if (busy < 2) {
       for (const id of [1, 2, 3]) opts.push([id, 1.5]);
       opts.push([13, 1.5]);   // the complex warp
+      opts.push([14, 1.5]);   // the beings
     }
     const choices = opts.filter(([id]) => id !== cur);
     if (choices.length) ui.src[i] = weighted(choices);
@@ -965,6 +1010,9 @@ export function install(ctx) {
     else if (k === 'wamt') ui.wamt = clamp(+v || 1, 0.2, 3);
     else if (k === 'wspin') ui.wspin = clamp(+v || 0, -2, 2);
     else if (k === 'wgrid') ui.wgrid = clamp(+v || 0, 0, 1);
+    else if (k === 'btime') { if (BEING_TIMES.some((x) => x[0] === +v)) ui.btime = +v; }
+    else if (k === 'bdims') ui.bdims = clamp(Math.round(+v) || 6, 3, 6);
+    else if (k === 'bseed') { be.w = null; }
     else if (k === 'src' && Array.isArray(v)) { const i = clamp(v[0] | 0, 0, 3); ui.src[i] = allSources().some((s) => s.id === +v[1]) ? +v[1] : 0; }
     else return false;
     save();
@@ -1018,20 +1066,25 @@ export function install(ctx) {
     refs.wspin = row('dmWspin', 'spin', -2, 2, 0.05, ui.wspin, (v) => (v ? v.toFixed(2) : 'still'), (v) => set('wspin', v));
     refs.wgrid = row('dmWgrid', 'grid', 0, 1, 0.05, ui.wgrid, (v) => (v ? v.toFixed(2) : 'off'), (v) => set('wgrid', v));
 
+    refs.bSeg = seg('dmBtime', BEING_TIMES, (v) => set('btime', v), 'Kind of time the beings live in');
+    refs.bdims = row('dmBdims', 'dimensions', 3, 6, 1, ui.bdims, (v) => String(Math.round(v)), (v) => set('bdims', v));
+    const seedBtn = el('button', { className: 'key', type: 'button', textContent: 'New life' });
+    seedBtn.addEventListener('click', () => set('bseed'));
+
     sheet.append(
       sec('Auto dimensions',
         el('div', { className: 'actions' }, refs.autoBtn),
         el('div', { className: 'rows' }, refs.pace.wrap),
         el('div', { className: 'actions', role: 'group', ariaLabel: 'Operators that change by themselves' }, ...refs.groupBtns),
         refs.autoStatus,
-        hint('Each lit operator changes by itself on its own timer. The time compass glides between its four directions and the angles between them; each plane picks a new picture from its menu (its own, another layer, or the dive, Lorenz or flow field, two of those at most; never the oscilloscope); the dive morphs to a new c; the rest pick new settings. Numbers glide, nothing jumps. Change one by hand and it holds for a full interval.')),
+        hint('Each lit operator changes by itself on its own timer. The time compass glides between its four directions and the angles between them; each plane picks a new picture from its menu (its own, another layer, or the dive, Lorenz, flow field, warp or beings, two of those at most; never the oscilloscope); the dive morphs to a new c; the rest pick new settings. Numbers glide, nothing jumps. Change one by hand and it holds for a full interval.')),
       sec('Time compass',
         el('div', { className: 'rows' }, refs.theta.wrap), refs.thetaSeg,
         hint('Every equation’s clock runs along t·e^(iθ). time is the real part and tim the imaginary part: 0° runs forward, 180° runs the scene backward, and at 90° real time stops while imaginary time flows. The camera block can steer it with theta, in radians.'),
         refs.clock),
       sec('Plane sources',
         ...refs.srcSel.map(({ p, s }) => el('div', { className: 'field' }, el('label', { htmlFor: s.id, textContent: p.label }), s, el('span'))),
-        hint('Any picture on any plane. A plane block can choose too, with src = 0 … 13; that wins over the menu.')),
+        hint('Any picture on any plane. A plane block can choose too, with src = 0 … 14; that wins over the menu.')),
       sec('4D fractal dive',
         el('div', { className: 'rows' }, refs.phi.wrap, refs.dive.wrap, refs.twist.wrap), refs.cSeg,
         el('div', { className: 'actions' }, newDiveBtn), refs.jbStatus,
@@ -1045,6 +1098,8 @@ export function install(ctx) {
         hint('Four complex variables w, x, y, z, each in its own complex plane, all following the time compass. Hénon–Heiles is a true complex-time flow; when it meets a singularity it starts again and oblow pulses. Equations read owr, owi … ozr, ozi (−1 to 1).')),
       sec('Complex warp', refs.wSeg, refs.wInSeg, el('div', { className: 'rows' }, refs.wamt.wrap, refs.wspin.wrap, refs.wgrid.wrap),
         hint('A live picture seen through a complex map, mirror-tiled so it covers the whole plane. Put it on a plane as source 13 (Complex warp). Real time spins the map, imaginary time breathes it in and out, backward time spins it the other way. log z rolls the picture into a spiral tunnel: imaginary time flies down it forever, and amount sets how many arms. Grid draws where the square grid lands. The camera block can steer it with wsel, wamt, wspin and wgrid.')),
+      sec('Beings', refs.bSeg, el('div', { className: 'rows' }, refs.bdims.wrap), el('div', { className: 'actions' }, seedBtn),
+        hint('A colony of six-dimensional beings. Put it on a plane as source 14. The bass is their food. Some keep their own clock, some share a real present, and some step between moments without moving. At 90° on the time compass they stop, and every moment they have lived is shown at once. Backward time doesn’t unlive them. Equations read bflop, a pulse when one changes form, and blive, how many are alive ÷ 100.')),
     );
   }
 
@@ -1065,6 +1120,7 @@ export function install(ctx) {
     setRow(refs.phi, ui.phi); setRow(refs.dive, ui.dive); setRow(refs.twist, ui.twist); setRow(refs.span, ui.span); setRow(refs.orate, ui.orate);
     setRow(refs.wamt, ui.wamt); setRow(refs.wspin, ui.wspin); setRow(refs.wgrid, ui.wgrid);
     mark(refs.cSeg, ui.c); mark(refs.fSeg, ui.fsel); mark(refs.oSeg, ui.osys); mark(refs.wSeg, ui.wsel); mark(refs.wInSeg, ui.win);
+    mark(refs.bSeg, ui.btime); setRow(refs.bdims, ui.bdims);
     refreshClock();
   }
   let clockTick = 0;
@@ -1095,6 +1151,6 @@ export function install(ctx) {
     get theta() { return live.theta; },
     get autoOn() { return ui.auto; },
     step, fillInputs, camDefaults, fromCamera, planeSrc, source, render, set, status, syncUI, reads,
-    debug: { jb, live, sc, lz, wp, jbIterate, jbRender, jbRefs, toFix, fromFix, newDive, ui, timers, tweens },
+    debug: { jb, live, sc, lz, wp, be, jbIterate, jbRender, jbRefs, toFix, fromFix, newDive, ui, timers, tweens },
   };
 }
