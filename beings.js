@@ -233,5 +233,5 @@ export function createBeings({ max = 130, mode = TOGETHER } = {}) {
     }
     g.globalAlpha = 1;
   }
-  return { S, step, seed, setMode, shares, times, nature, expects, rot, turn, draw };
+  return { S, M, step, seed, setMode, shares, times, nature, expects, rot, turn, draw };
 }
