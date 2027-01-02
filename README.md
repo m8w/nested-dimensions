@@ -157,7 +157,7 @@ Every operator below changes by itself, each on its own timer, about every 30 se
 | operator | what changes |
 |---|---|
 | Time compass | glides over 6 s to one of its four directions (forward 0°, imaginary 90°, backward 180°, −90°) or to an angle between them. Real time stands still at ±90°, so it doesn't stay there long. |
-| Plane sources | each of the four planes, on its own timer, picks from its menu: its own picture, one of the other layers (MilkDrop A, Stream, MilkDrop B, Nested) or the 4D dive, Lorenz or flow field picture. Its own picture comes up most often, and at most two planes show those add-in pictures at once, which keeps the frame rate up. The oscilloscope boxes are left out of the mix; you can still put them on a plane by hand. The plane fades out, changes and fades back in. |
+| Plane sources | each of the four planes, on its own timer, picks from its menu: its own picture, one of the other layers (MilkDrop A, Stream, MilkDrop B, Nested) or the 4D dive, Lorenz, flow field, warp or beings picture. Its own picture comes up most often, and at most two planes show those add-in pictures at once, which keeps the frame rate up. The oscilloscope boxes are left out of the mix; you can still put them on a plane by hand. The plane fades out, changes and fades back in. |
 | 4D fractal dive | morphs to another Julia c, and glides the slice, twist and dive speed |
 | Lorenz window | glides to a new window |
 | Flow field | switches to another of its four equations |
@@ -190,6 +190,7 @@ Any picture can go on any plane. Pick one per plane in **Plane sources**, or set
 | 5 – 8 | oscilloscope w, x, y or z alone |
 | 9 – 12 | MilkDrop A, Stream, MilkDrop B or Nested, on another plane |
 | 13 | complex warp |
+| 14 | beings |
 
 Pictures that no visible plane shows aren't drawn, and a MilkDrop plane that isn't on screen pauses.
 
@@ -233,6 +234,19 @@ A live picture seen through a complex map. Each point w of the warp shows the pi
 - **Grid** draws where the square grid of the picture lands, so the shape of the map shows.
 
 Put it on any plane as source 13. A MilkDrop or the Stream's fractal that only the warp uses keeps running. The Camera block can steer it with `wsel`, `wamt`, `wspin` and `wgrid`.
+
+### Beings (v0.17)
+
+A living colony of six-dimensional beings, from `beings.js`. They feed, divide, mutate and die, and a plane shows their three-dimensional shadow. Put it on any plane as source 14. Nothing runs until a plane shows it.
+
+- **Three kinds of time.** Some keep their own clock, which runs only as fast as they feed and meet others (after Rovelli). Some share a real present, and their choices slowly rewrite the law of who feeds best where (after Smolin). Some never move: they are in one remembered moment, then in another (after Barbour). Choose all three together, one of the first two for everyone, or **Every moment**, which stops the colony and lays out the moments it has lived.
+- **Memory.** Each being remembers how rich each food was and which way it was going, and steers by what it expects.
+- **Five forms.** A hungry being closes one loop of its body and can come out as another form. The forms and the four changes between them follow [Aspinwall, Greene and Morrison (1993)](https://arxiv.org/abs/hep-th/9301043).
+- **The music feeds them.** More bass means more food and a bigger colony. In silence there is still enough to live on.
+- **Time compass.** Near ±90°, where real time stops, they stop too and every moment shows at once. In backward time they live on forward.
+- **Dimensions** closes the world down from six to three. **New life** starts another colony.
+
+This is an artwork, not a physics simulation.
 
 ### The three scenes
 
@@ -323,6 +337,7 @@ sx = 1.9 + bass*0.2; sy = sx;
 | `jdepth` | how deep the 4D fractal dive is, in octaves |
 | `owr`, `owi` … `ozr`, `ozi` | the oscilloscope's w, x, y, z, real and imaginary parts, −1 to 1 |
 | `oblow` | a pulse that jumps to 1 when the oscilloscope meets a singularity and fades |
+| `bflop`, `blive` | a pulse when a being changes form, and how many are alive ÷ 100 |
 
 | Plane outputs | |
 |---|---|
@@ -342,7 +357,7 @@ sx = 1.9 + bass*0.2; sy = sx;
 | `a` | opacity, 0–1 |
 | `add` | 1 for additive glow, 0 for normal blending |
 | `bright` | colour gain |
-| `src` | which picture the plane shows: 0 its own, 1 – 13 as in Plane sources |
+| `src` | which picture the plane shows: 0 its own, 1 – 14 as in Plane sources |
 
 | Camera outputs | |
 |---|---|

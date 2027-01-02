@@ -178,7 +178,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
 
 <header class="mast" id="mast">
   <div class="plate ident">
-    <div class="wordmark">nested dimensions<small id="verTag">v0.15</small></div>
+    <div class="wordmark">nested dimensions<small id="verTag">v0.17</small></div>
     <div class="readout"><b id="sceneLabel">orbit</b> · <span id="fpsLabel">-- fps</span> · <span id="audioLabel">no audio</span></div>
     <div class="now" id="nowLine" hidden><b>♪</b><span id="nowTitle"></span></div>
     <div class="presets">
@@ -224,7 +224,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
         <dt>camera outputs</dt><dd>cx cy cz position · tx ty tz target · fov in degrees · roll · fit distance multiplier · zoom, rot, decay for trails (decay 0 turns them off)</dd>
         <dt>background outputs</dt><dd>set in the Camera block: bg brightness (1 = the level slider, 0 hides it) · bgzoom · bgrot in radians · bgx bgy pan</dd>
         <dt>complex time</dt><dd>tim is the imaginary part of the clock (time is the real part) · theta, set in the Camera block, turns the clock: 0 forward, pi backward, pi/2 imaginary</dd>
-        <dt>plane source</dt><dd>src = 0 its own picture · 1 4D fractal dive · 2 Lorenz in complex time · 3 flow field · 4 oscilloscope w x y z · 5–8 w, x, y or z alone · 9 MilkDrop A · 10 Stream · 11 MilkDrop B · 12 Nested</dd>
+        <dt>plane source</dt><dd>src = 0 its own picture · 1 4D fractal dive · 2 Lorenz in complex time · 3 flow field · 4 oscilloscope w x y z · 5–8 w, x, y or z alone · 9 MilkDrop A · 10 Stream · 11 MilkDrop B · 12 Nested · 13 complex warp · 14 beings</dd>
         <dt>4D fractal</dt><dd>set in the Camera block: jphi slice in radians (0 Mandelbrot, pi/2 Julia) · jcr jci the Julia c · jdive octaves per second · jtwist slice turn per unit of tim · jmax deepest octave · input jdepth</dd>
         <dt>other add-ins</dt><dd>Camera block: lspan Lorenz window · lflow how fast its start point moves · fsel flow field 0–3 · osys oscilloscope system 0–2 · orate its speed · inputs owr owi oxr oxi oyr oyi ozr ozi (−1 to 1) and oblow, a pulse when it meets a singularity</dd>
         <dt>functions</dt><dd>sin cos tan asin acos atan atan2 abs sqrt sqr pow exp log log10 floor ceil int min max sign clamp mix fract tri noise rand frand above below equal band bor bnot if(test, a, b)</dd>
@@ -1366,7 +1366,7 @@ function setScreen(key, tex, srcAspect) {
   p.mat.uniforms.map.value = p.own.tex;
   p.srcAspect = clamp(p.own.aspect, 0.6, 2.4);
 }
-// src 9-12 show another plane's own picture; 1-8 and 13 come from the add-ins
+// src 9-12 show another plane's own picture; 1-8, 13 and 14 come from the add-ins
 const BUILTIN_SOURCES = [{ id: 9, name: 'MilkDrop A', key: 'mdA' }, { id: 10, name: 'Stream', key: 'stream' }, { id: 11, name: 'MilkDrop B', key: 'mdB' }, { id: 12, name: 'Nested', key: 'nest' }];
 let ADD = null;   // the add-ins (addins.js), once loaded
 function pickSource(id) {
@@ -2561,7 +2561,7 @@ function evaluate() {
   PLANE_KEYS.forEach((key, i) => {
     extra.i = i;
     const v = runBlock(key, { ...PLANE_DEFAULTS, src: ADD ? ADD.planeSrc(i) : 0 });
-    const shown = routeSoft(planes[key], clamp(Math.round(num(v.src, 0)), 0, 13));
+    const shown = routeSoft(planes[key], clamp(Math.round(num(v.src, 0)), 0, 14));
     const mesh = planes[key].mesh;
     mesh.position.set(num(v.x, 0), num(v.y, 0), num(v.z, 0));
     mesh.rotation.set(num(v.rx, 0), num(v.ry, 0), num(v.rz, 0));
@@ -2569,7 +2569,7 @@ function evaluate() {
     mesh.scale.set(sx, sy, sz > 0 ? sz : Math.sqrt(Math.abs(sx * sy)));
     applyLook(planes[key], v, shown);
     const src = planes[key].src;
-    if (mesh.visible && ((src >= 1 && src <= 8) || src === 13)) usedSources.add(src);   // only pictures someone can see get drawn
+    if (mesh.visible && ((src >= 1 && src <= 8) || src === 13 || src === 14)) usedSources.add(src);   // only pictures someone can see get drawn
   });
   applyGlide();
   syncKlein();
@@ -3610,7 +3610,7 @@ if (prefs.bare ?? FROM_PANEL) setBare(true, true);   // controls stay hidden in 
    can be edited from the panel, even one sitting fullscreen in its own Space. */
 const SID = Math.random().toString(36).slice(2, 10);
 let remote = null;
-if (WID !== '1') $('verTag').textContent = `v0.15 · window ${WID}`;
+if (WID !== '1') $('verTag').textContent = `v0.17 · window ${WID}`;
 function remoteStatus() {
   const t = engine.lastStarted && engine.lastStarted.lane.cur === engine.lastStarted ? engine.lastStarted : null;
   const clip = bg.fading && bg.b ? bg.b : bg.a;
@@ -3729,7 +3729,7 @@ function addinFailed(e) {
   if (!$('dimSheet').hidden) toggleSheet('dimSheet');
   toast(`The Dimensions add-ins stopped (${e && e.message ? e.message : e}). Everything else keeps running.`, 8000);
 }
-import('./addins.js?v=9').then((m) => {
+import('./addins.js?v=10').then((m) => {
   ADD = m.install({
     THREE, renderer, coarse, $, toast, NS, FULL_GEO, FULL_VS, blitCam, pick: (id) => pickSource(id),
     PLANES: PLANE_KEYS.map((key) => ({ key, label: labelOf(key) })),
