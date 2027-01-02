@@ -178,7 +178,7 @@ input[type="text"]::placeholder { color: var(--dim); opacity: 0.8; }
 
 <header class="mast" id="mast">
   <div class="plate ident">
-    <div class="wordmark">nested dimensions<small id="verTag">v0.18</small></div>
+    <div class="wordmark">nested dimensions<small id="verTag">v0.19</small></div>
     <div class="readout"><b id="sceneLabel">orbit</b> · <span id="fpsLabel">-- fps</span> · <span id="audioLabel">no audio</span></div>
     <div class="now" id="nowLine" hidden><b>♪</b><span id="nowTitle"></span></div>
     <div class="presets">
@@ -3610,7 +3610,7 @@ if (prefs.bare ?? FROM_PANEL) setBare(true, true);   // controls stay hidden in 
    can be edited from the panel, even one sitting fullscreen in its own Space. */
 const SID = Math.random().toString(36).slice(2, 10);
 let remote = null;
-if (WID !== '1') $('verTag').textContent = `v0.18 · window ${WID}`;
+if (WID !== '1') $('verTag').textContent = `v0.19 · window ${WID}`;
 function remoteStatus() {
   const t = engine.lastStarted && engine.lastStarted.lane.cur === engine.lastStarted ? engine.lastStarted : null;
   const clip = bg.fading && bg.b ? bg.b : bg.a;
@@ -3729,7 +3729,7 @@ function addinFailed(e) {
   if (!$('dimSheet').hidden) toggleSheet('dimSheet');
   toast(`The Dimensions add-ins stopped (${e && e.message ? e.message : e}). Everything else keeps running.`, 8000);
 }
-import('./addins.js?v=11').then((m) => {
+import('./addins.js?v=12').then((m) => {
   ADD = m.install({
     THREE, renderer, scene, coarse, $, toast, NS, FULL_GEO, FULL_VS, blitCam, pick: (id) => pickSource(id),
     PLANES: PLANE_KEYS.map((key) => ({ key, label: labelOf(key) })),

@@ -1,5 +1,6 @@
 /* Many-dimensional beings: the living world, without any page around it.
-   Six-dimensional bodies with five possible forms, three kinds of time, and memory.
+   Six-dimensional bodies with five possible forms, three kinds of time, memory,
+   famines that come with an omen, and work that each being becomes good at by doing it.
    The same file runs the "Many-dimensional beings" page and the Beings picture in Nested Dimensions.
    The forms and the changes between them follow the five resolutions in Aspinwall, Greene and Morrison,
    arXiv:hep-th/9301043. An artwork: the beings follow simple rules and nothing here shows that they feel. */
@@ -11,6 +12,9 @@ export const LIGHT = { bg: '#ffc91f', ink: '#24100a', food: '#fff0a8', now: '#ff
 export const DARK = { bg: '#000000', ink: '#ffffff', food: '#5a4300', now: '#4a3800', forms: ['#ffe3b0', '#ff5b4d', '#6f9bff', '#4fdc9a', '#ff78dc'] };
 // how a being lives in time: 0 its own clock (Rovelli), 1 the real present (Smolin), 2 no flow (Barbour)
 export const TIMES = ['Own clock', 'Real present', 'No flow'];
+// the work a being can do; it gets better at what it does and worse at the rest, so each one specializes in its own life
+export const WORK = ['Gatherer', 'Watcher', 'Storer', 'Carer'];
+export const workOf = (b) => { let k = 0; for (let i = 1; i < 4; i++) if (b.sk[i] > b.sk[k]) k = i; return b.sk[k] > 0.45 ? k : -1; };
 // modes of the world: 0 and 1 give everyone that one kind of time, 2 stops and lays out every moment, 3 mixes all three
 export const TOGETHER = 3;
 
@@ -30,6 +34,7 @@ const d2 = (a, b) => { let d = 0; for (let i = 0; i < 6; i++) d += (a[i] - b[i])
 export function createBeings({ max = 130, mode = TOGETHER } = {}) {
   const S = {
     b: [], t: 0, mode, dims: 6, food: 1, tear: false, flops: 0, torn: 0, starved: 0, born: 0, pulse: 0,
+    famine: true, learn: true, fam: { phase: 0, left: 35, real: true }, fed: 1, omen: 0, famines: 0, last: null,
     law: freshLaw(), nows: [], id: 0, tick: 0, nt: 0,
     src: FIVE.map((i) => ({ p: SIX.map(G), v: SIX.map(() => G() * 0.1), ph: i * TAU / 5, sup: 1, g: [0, 0, 0] })),
   };
@@ -39,7 +44,7 @@ export function createBeings({ max = 130, mode = TOGETHER } = {}) {
     let b;
     if (o) {
       b = { ...o, p: o.p.map((x) => x + G() * 0.08), v: o.v.map((x) => -x), sen: o.sen.slice(), tg: o.tg.map((x) => cl(x + G() * 0.12, 0.35, 1.3)),
-        sz: o.sz.slice(), ph: o.ph.slice(), rec: o.rec.map((r) => ({ ...r })), bel: o.bel.slice(), tr: o.tr.slice() };
+        sz: o.sz.slice(), ph: o.ph.slice(), rec: o.rec.map((r) => ({ ...r })), bel: o.bel.slice(), tr: o.tr.slice(), th: o.th.map((x) => cl(x + G() * 0.35, 0.4, 1.7)), fear: o.fear * 0.9 };
       if (R() < 0.15) { const k = R() * 6 | 0; b.sen[k] = !b.sen[k]; }
       if (R() < 0.05) b.tm = R() * 3 | 0;
       b.nerve = cl(b.nerve + G() * 0.08, 0.15, 0.9);
@@ -47,15 +52,16 @@ export function createBeings({ max = 130, mode = TOGETHER } = {}) {
       b.look = cl(b.look + G() * 3, 0, 25);
     } else {
       b = { p: SIX.map(G), v: SIX.map(() => 0), f: R() * 5 | 0, tm: S.id % 3, sen: SIX.map(() => R() < 0.6), tg: [0, 0, 0, 0].map(() => 0.6 + R() * 0.5),
-        nerve: 0.4 + R() * 0.3, pitch: R() * 3, e: 0.9, look: R() * 12, rec: [], bel: FIVE.map(() => 0.6), tr: FIVE.map(() => 0) };
+        nerve: 0.4 + R() * 0.3, pitch: R() * 3, e: 0.9, look: R() * 12, rec: [], bel: FIVE.map(() => 0.6), tr: FIVE.map(() => 0), th: [0, 0, 0, 0].map(() => 0.6 + R() * 0.8), fear: 0.1, lag: 8 };
       b.sz = b.tg.slice(); b.ph = [0, 0, 0, 0].map(() => R() * TAU);
     }
-    return Object.assign(b, { id: ++S.id, age: 0, ch: o ? o.ch : 0, k: R() * 4 | 0, rest: 3, rate: 1, near: 0, links: [], push: null, stay: R() * 4, vis: 1, err: 0.3, pend: null, eat: 0, g: [0, 0, 0, 0, 0], best: 0 });
+    return Object.assign(b, { id: ++S.id, age: 0, ch: o ? o.ch : 0, k: R() * 4 | 0, rest: 3, rate: 1, near: 0, links: [], push: null, stay: R() * 4, vis: 1, err: 0.3, pend: null, eat: 0, g: [0, 0, 0, 0, 0], best: 0,
+      sk: [0.25, 0.25, 0.25, 0.25], job: 0, st: 0, seen: -1, prep: false, was: false, call: 0, gift: null, caught: false, owe: null, thanks: 0 });
   }
   function seed(n = 36) { while (n--) S.b.push(being()); }
   // mixed together, beings compete hardest with those who share their kind of time, which leaves room for the others
   const load = (s, tm) => (S.mode === TOGETHER ? s.g[tm] * SAME + (s.g[0] + s.g[1] + s.g[2] - s.g[tm]) * OTHER : s.g[tm]);
-  const supplyAt = (s, t) => S.food * (0.55 + 0.45 * Math.sin(t * 0.11 + s.ph)) * 1.15;
+  const supplyAt = (s, t) => S.food * S.fed * (0.55 + 0.45 * Math.sin(t * 0.11 + s.ph)) * 1.15;
   // what a being thinks food k will give, as far ahead as it looks
   const expects = (b, k) => cl(b.bel[k] + b.tr[k] * b.look, 0, 1.6);
 
@@ -67,6 +73,61 @@ export function createBeings({ max = 130, mode = TOGETHER } = {}) {
       for (const o of S.src) if (o !== s) { const d = 0.15 + d2(s.p, o.p); for (let i = 0; i < 6; i++) s.v[i] += (s.p[i] - o.p[i]) / d * 0.05 * dt; }
       for (let i = 0; i < 6; i++) { s.v[i] = (s.v[i] + G() * 0.3 * dt) * (1 - 0.1 * dt); s.p[i] += s.v[i] * dt; if (i >= S.dims) s.p[i] *= 1 - dt; }
     }
+  }
+  /* Calm, then an omen, then a famine. One omen in five is false. Nobody is born knowing what an omen means. */
+  function weather(dt) {
+    const F = S.fam;
+    if (!S.famine) { F.phase = 0; F.left = 30; }
+    else if ((F.left -= dt) <= 0) {
+      if (F.phase === 0) { F.phase = 1; F.left = 12; F.real = R() > 0.2; }
+      else if (F.phase === 1 && F.real) {
+        F.phase = 2; F.left = 15; S.famines++;
+        S.last = { ready: 0, unready: 0, readyLived: 0, unreadyLived: 0 };
+        for (const b of S.b) {
+          b.caught = true; b.was = b.st > 0.15; S.last[b.was ? 'ready' : 'unready']++;
+          if (b.seen >= 0 && S.learn) { b.fear += (1 - b.fear) * 0.4; b.lag += (b.seen - b.lag) * 0.4; }
+        }
+      } else {
+        if (F.phase === 2) { for (const b of S.b) if (b.caught) { S.last[b.was ? 'readyLived' : 'unreadyLived']++; b.caught = false; } }
+        else for (const b of S.b) if (b.seen >= 0) b.fear *= 0.85;      // a false omen: trust it a little less
+        for (const b of S.b) b.seen = -1;
+        F.phase = 0; F.left = 35 + R() * 30;
+      }
+    }
+    S.fed += ((F.phase === 2 ? 0.18 : 1) - S.fed) * Math.min(1, dt * 0.8);
+    S.omen += ((F.phase === 1 ? 1 : 0) - S.omen) * Math.min(1, dt * 1.5);
+  }
+  function choose(b) {
+    // every job calls with its own need; what a being is used to doing, it hears louder
+    let w = 0, needy = null;
+    for (const o of b.links) { if (o.job === 1) w++; if (!o.dead && o.e < 0.65 && (!needy || o.e < needy.e)) needy = o; }
+    const need = [cl(1.3 - b.e, 0.2, 0.9), 0.55 / (1 + 1.5 * w), b.prep ? 1.3 : 0.6 * cl(1 - b.st / 0.7, 0, 1), needy && b.e + b.st > 0.75 ? 2 : 0.25 * cl(b.e + b.st - 0.7, 0, 1)];
+    let k = 0, top = -1; for (let i = 0; i < 4; i++) { const q = need[i] * b.th[i] * (0.3 + 2 * b.sk[i]); if (q > top) { top = q; k = i; } }
+    b.job = k; b.gift = k === 3 ? needy : null;
+  }
+  function work(b, eat, tm, d, dt) {
+    const k = b.job, sk = b.sk;
+    for (let i = 0; i < 4; i++) sk[i] += ((i === k ? 1 : 0) - sk[i]) * Math.min(1, 0.03 * d);
+    b.call = Math.max(0, b.call - dt * 0.7);
+    if (S.fam.phase === 1 && b.seen < 0) {
+      // watchers notice; the rest mostly hear of it from someone near
+      let p = k === 1 ? 0.15 + sk[1] * 0.9 : 0.015;
+      for (const o of b.links) if (o.seen >= 0) p += (o.job === 1 ? 0.5 : 0.12) * (tm === 1 && nature(o) === 1 ? 2 : 1);   // those who share one present hear each other best
+      if (R() < p * dt) { b.seen = 0; b.call = 1; }
+    } else if (b.seen >= 0) b.seen += d;
+    // it prepares when the famine it expects comes inside the distance it looks ahead; the timeless have no ahead, so they act at once
+    b.prep = S.fam.phase === 1 && b.seen >= 0 && b.fear > 0.3 && (tm === 2 || b.lag - b.seen < b.look);
+    if (b.prep) b.st = Math.min(1.2, b.st + eat * (k === 2 ? 1 + 2.2 * sk[2] : 0.7) * d);
+    else if (k === 2) b.st = Math.min(0.7, b.st + eat * (0.15 + 0.7 * sk[2]) * d);   // a storer puts a little by in good times too
+    if (b.e < 0.5 && b.st > 0) { const x = Math.min(b.st, 0.09 * d); b.st -= x; b.e += x; }
+    b.st *= 1 - 0.006 * d;
+    // whoever was fed in need shares its meals with the one who fed it, for a while
+    if (b.thanks > 0) { b.thanks -= dt; if (b.owe.dead) b.thanks = 0; else { const x = eat * 0.22 * d; b.e -= x; b.owe.e += x; } }
+    const o = b.gift;
+    if (o && !o.dead && b.e + b.st > 0.65) {
+      const x = 0.05 * dt * (0.5 + sk[3]); if (b.st > x) b.st -= x; else b.e -= x;
+      o.e += x * (0.6 + 0.4 * sk[3]); o.owe = b; o.thanks = 30;
+    } else b.gift = null;
   }
   function remember(b, d) {
     // sensing a food close by corrects the belief about it; the change becomes a trend, and a trend becomes a forecast
@@ -103,7 +164,7 @@ export function createBeings({ max = 130, mode = TOGETHER } = {}) {
     if (!(dt > 0)) return;
     S.t += dt; S.tick++; S.pulse *= Math.exp(-dt * 1.5);
     const B = S.b, nb = S.tick % 6 === 0;
-    foods(dt);
+    weather(dt); foods(dt);
     for (const b of B) { const tm = nature(b); for (let k = 0; k < 5; k++) S.src[k].g[tm] += b.g[k] = Math.exp(-d2(b.p, S.src[k].p) / 0.8) * S.law[b.f][k]; }
     if (nb) for (const b of B) {
       b.near = 0; b.push = [0, 0, 0, 0, 0, 0]; b.links = [];
@@ -112,20 +173,22 @@ export function createBeings({ max = 130, mode = TOGETHER } = {}) {
         if (d < 0.25) { b.near++; if (b.links.length < 3) b.links.push(o); }
         if (d < 0.3) for (let i = 0; i < 6; i++) b.push[i] += (b.p[i] - o.p[i]) * (0.3 - d) * 3;
       }
+      choose(b);
     }
     const a = [0, 0, 0, 0, 0, 0];
     for (const b of B) {
       const tm = nature(b); let eat = 0, bk = 0;
-      for (let k = 0; k < 5; k++) { eat += S.src[k].sup * b.g[k] / (load(S.src[k], tm) + (S.mode === TOGETHER ? 1.5 : 2)); if (b.g[k] > b.g[bk]) bk = k; }
+      for (let k = 0; k < 5; k++) { eat += S.src[k].sup * b.g[k] / (load(S.src[k], tm) + 1.5); if (b.g[k] > b.g[bk]) bk = k; }
+      eat *= [0.8 + 0.5 * b.sk[0], 0.8, 0.95, 0.9][b.job];   // practised gatherers get more from the same food
       b.eat = eat; b.best = bk;
       b.rate += ((tm === 0 ? cl(0.3 + eat * 8 + b.near * 0.07, 0.3, 2.2) : 1) - b.rate) * 0.1;
       const d = dt * b.rate; let sn = 0; for (const x of b.sen) sn += x;
       if (tm !== 2) { b.age += d; b.vis = 1; }
       b.rest -= d;
-      b.e += (eat - (tm === 2 ? 0.02 : 0.034) -   // keeping still costs less
+      b.e += (eat - [0.034, 0.029, 0.0185][tm] -   // keeping still costs least; an own clock pays less by slowing down
          0.0045 * sn - b.look * 0.00015 - b.age * 0.00012) * d;
       if (tm === 1 && S.mode !== 0) S.law[b.f][bk] += eat * dt * 0.01;
-      remember(b, d);
+      remember(b, d); work(b, eat, tm, d, dt);
       if (tm === 2) timeless(b, dt);
       else {
         a.fill(0);
@@ -158,7 +221,7 @@ export function createBeings({ max = 130, mode = TOGETHER } = {}) {
     }
     if (S.mode === 1 || S.mode === TOGETHER) for (const r of S.law) { const m = r.reduce((x, y) => x + y, 0) / 1.88; for (let k = 0; k < 5; k++) r[k] = cl(r[k] / m + G() * 0.004 * dt, 0.04, 1.5); }
     const kids = [];
-    for (const b of B) if (b.e > 1.5 && B.length + kids.length < max) { b.e *= 0.48; kids.push(being(b)); S.born++; }
+    for (const b of B) if (b.e > 1.5 && !b.prep && B.length + kids.length < max) { b.e *= 0.48; kids.push(being(b)); S.born++; }
     S.b = B.filter((b) => !b.dead).concat(kids);
     S.nt += dt; if (S.nt > 2.5 && S.b.length) { S.nt = 0; snap(); }
   }
@@ -202,6 +265,10 @@ export function createBeings({ max = 130, mode = TOGETHER } = {}) {
       }
       g.closePath(); g.globalAlpha = al * 0.3; g.fill('evenodd'); g.globalAlpha = al; g.stroke();
     };
+    if (S.omen > 0.02) {   // the omen: rings closing in from the edge
+      g.strokeStyle = pal.ink; g.lineWidth = lw * 2;
+      for (let k = 0; k < 3; k++) { const u = (S.t * 0.25 + k / 3) % 1; g.globalAlpha = S.omen * 0.45 * u; g.beginPath(); g.ellipse(W / 2, H / 2, W * (0.72 - u * 0.24), H * (0.72 - u * 0.24), 0, 0, TAU); g.stroke(); }
+    }
     for (const b of S.b) { [b.sx, b.sy] = at(b.p); b.h = hid(b.p); }
     for (const b of S.b) {
       const al = cl(1.05 - b.h * 0.75, 0.13, 0.95), s = base * (0.55 + 0.5 * cl(b.e, 0, 1.5)), tm = nature(b);
@@ -213,6 +280,9 @@ export function createBeings({ max = 130, mode = TOGETHER } = {}) {
         else for (const r of b.rec.slice(-4)) { const [x, y] = at(r.p); g.globalAlpha = al * 0.5; disc(x, y, s * 0.28); g.stroke(); }          // its other Nows, all still there
       }
       body(b, b.sx, b.sy, s, al * (tm === 2 ? 0.15 + 0.85 * b.vis : 1));
+      if (b.st > 0.05) { g.globalAlpha = al; disc(b.sx, b.sy, s * 0.42 * Math.sqrt(b.st)); g.fill(); }                                  // what it has stored
+      if (b.call > 0) { g.globalAlpha = al * b.call; g.lineWidth = lw * 1.6; disc(b.sx, b.sy, base * (0.6 + 2 * (1 - b.call))); g.stroke(); }   // a warning call
+      if (b.gift && !b.gift.dead) { g.globalAlpha = al; g.lineWidth = lw * 2; g.setLineDash([lw * 3, lw * 3]); g.beginPath(); g.moveTo(b.sx, b.sy); g.lineTo(b.gift.sx, b.gift.sy); g.stroke(); g.setLineDash([]); }
       if (b === sel) { g.globalAlpha = 1; g.lineWidth = lw * 2.4; g.strokeStyle = pal.ink; disc(b.sx, b.sy, base * 1.7); g.stroke(); }
     }
     g.globalAlpha = 1;
@@ -233,5 +303,6 @@ export function createBeings({ max = 130, mode = TOGETHER } = {}) {
     }
     g.globalAlpha = 1;
   }
-  return { S, M, step, seed, setMode, shares, times, nature, expects, rot, turn, draw };
+  const works = () => { const n = [0, 0, 0, 0, 0]; for (const b of S.b) { const k = workOf(b); n[k < 0 ? 4 : k]++; } return n; };
+  return { S, M, works, step, seed, setMode, shares, times, nature, expects, rot, turn, draw };
 }

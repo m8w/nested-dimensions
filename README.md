@@ -245,6 +245,8 @@ A living colony of six-dimensional beings, from `beings.js`. They feed, divide, 
 - **The music feeds them.** More bass means more food and a bigger colony. In silence there is still enough to live on.
 - **Time compass.** Near ±90°, where real time stops, they stop too and every moment shows at once. In backward time they live on forward.
 - **Dimensions** closes the world down from six to three. **New life** starts another colony.
+- **Famines (v0.19).** Rings closing in are an omen, and about twelve seconds later the food nearly goes. One omen in five is false. Watchers notice first and call to those near them, and only living through a famine teaches a being what an omen means. Turn famines off with the button.
+- **Work (v0.19).** Every being is born able to do anything a little and gets better at what it does, so each becomes a gatherer, watcher, storer or carer in its own life. A solid core (a thicker tube in 3D) is stored food, a spreading ring is a warning, and a dashed line is one being feeding another.
 - **3D beings (v0.18).** Turn this on, here or in the control panel, and the same colony leaves the picture: each body is a solid tube in the scene, passing in front of, behind and through the planes, and leaving the scene's trails. **3D size** spreads them out. It works with or without source 14, and it is off until you turn it on. The bodies are drawn by `bodies3d.js`, which the "Many-timed colony" page also uses.
 
 This is an artwork, not a physics simulation.
@@ -338,6 +340,7 @@ sx = 1.9 + bass*0.2; sy = sx;
 | `jdepth` | how deep the 4D fractal dive is, in octaves |
 | `owr`, `owi` … `ozr`, `ozi` | the oscilloscope's w, x, y, z, real and imaginary parts, −1 to 1 |
 | `oblow` | a pulse that jumps to 1 when the oscilloscope meets a singularity and fades |
+| `bomen`, `bfamine` | 0 to 1: an omen is showing, and how hard a famine is biting |
 | `bflop`, `blive` | a pulse when a being changes form, and how many are alive ÷ 100 |
 
 | Plane outputs | |
